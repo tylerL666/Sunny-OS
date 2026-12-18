@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,7 +25,7 @@ class MemoryArtworkTest(unittest.TestCase):
         info=a.options()
         self.assertEqual(info['names'],[('Artist','Another Name')])
         self.assertEqual(info['count'],0)
-        with sqlite3.connect(self.db) as con:
+        with closing(sqlite3.connect(self.db)) as con:
             self.assertEqual(con.execute("SELECT COUNT(*) FROM covers").fetchone()[0],0)
     def test_automatic_lookup_uses_bounded_memory_not_disk(self):
         data={'op':'auto','artist':'Artist','title':'Song'}
@@ -37,7 +38,7 @@ class MemoryArtworkTest(unittest.TestCase):
                 a.lookup(dict(data,title='Song '+str(i)))
         self.assertLessEqual(len(a.RAM_COVERS),a.RAM_COUNT)
         self.assertLessEqual(sum(len(v[2]) for v in a.RAM_COVERS.values()),a.RAM_LIMIT)
-        with sqlite3.connect(self.db) as con:
+        with closing(sqlite3.connect(self.db)) as con:
             self.assertEqual(con.execute("SELECT COUNT(*) FROM covers").fetchone()[0],0)
 
 if __name__=='__main__':

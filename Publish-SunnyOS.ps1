@@ -148,7 +148,7 @@ $blocked = @($packageFiles | Where-Object {
 })
 if ($blocked.Count) { throw "Review these unexpected package paths before publishing: $($blocked -join ', ')" }
 $required = @('VERSION','Launch SunnyOS.ps1','Start SunnyOS.cmd','Publisher.ps1',
-    'source/Sunny.cs','source/Voice.cs','source/Mirror.cs','source/VoiceMatch.js','source/Sunny.ico',
+    'source/Sunny.cs','source/Voice.cs','source/Mirror.cs','source/VoiceMatch.js','source/Sunny.ico','source/Sunny.manifest',
     'app/updates.py','app/verify.ps1','app/worker.py','web/index.html','runtime/python.exe',
     'Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll')
 foreach ($file in $required) {

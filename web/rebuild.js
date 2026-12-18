@@ -5,12 +5,11 @@ const units={magi:'MAGI CORE',rei:'EVA–00',unit01:'EVA–01',unit02:'EVA–02'
 const nav=document.querySelector('nav');
 for(const b of nav.querySelectorAll('[data-page]')){const t=[...b.childNodes].find(n=>n.nodeType===3);if(t)t.textContent=names[b.dataset.page]||t.textContent;}
 const title=$('title');new MutationObserver(()=>{const n=names[title.textContent];if(n&&n!==title.textContent)title.textContent=n;}).observe(title,{childList:true});title.textContent=names[title.textContent]||title.textContent;
-const theme=$('quickTheme');theme.replaceChildren(...Array.from(magiTheme.options,o=>new Option(o.text,o.value)));
-function sync(){theme.value=magiTheme.value;$('unitLabel').textContent=units[theme.value]||'MAGI';$('hero').dataset.unit=units[theme.value]||'MAGI';}
-theme.onchange=()=>{setMagiTheme(theme.value);sync()};magiTheme.addEventListener('change',sync);sync();
+function sync(){const unit=units[magiTheme.value]||'MAGI';$('unitLabel').textContent=unit;$('hero').dataset.unit=unit;}
+magiTheme.addEventListener('change',sync);sync();
 const dlg=$('commandPalette'),q=$('commandQuery'),results=$('commandResults');
 const actions=Object.entries(names).map(([page,label])=>({label,run:()=>{if(document.body.classList.contains('compact'))compact(false);show(page)}}));
-actions.push({label:'Sunny AI',run:()=>chatButton.click()},{label:'Nexus browser',run:()=>command('nexus',siteTheme())},{label:'Full screen',run:()=>command('fullscreen')},{label:'Pet Ruby',run:()=>$('ruby').click()},{label:'Refresh media',run:()=>$('refreshMusic').click()});
+actions.push({label:'Sunny',run:()=>chatButton.click()},{label:'Nexus browser',run:()=>command('nexus',siteTheme())},{label:'Full screen',run:()=>command('fullscreen')},{label:'Exit fullscreen',run:()=>command('escape')},{label:'Toggle compact view',run:()=>compact(!document.body.classList.contains('compact'))},{label:'Mini player',run:()=>$('thirdMini').click()},{label:'Pet Ruby',run:()=>$('ruby').click()},{label:'Refresh media',run:()=>$('refreshMusic').click()});
 function render(){results.replaceChildren();for(const a of actions.filter(a=>a.label.toLowerCase().includes(q.value.toLowerCase()))){const b=make('button','',a.label);b.onclick=()=>{dlg.close();a.run()};results.append(b)}}
 function open(){if(dlg.open)return;q.value='';render();dlg.showModal();q.focus()}
 $('openCommand').onclick=open;$('closeCommand').onclick=()=>dlg.close();q.oninput=render;q.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();results.querySelector('button')?.click()}else if(e.key==='ArrowDown'){e.preventDefault();results.querySelector('button')?.focus()}};

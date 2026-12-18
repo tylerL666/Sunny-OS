@@ -31,7 +31,6 @@ partial class Sunny : Form {
     Rectangle saved;
     FormWindowState savedState;
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window,int attribute,ref int value,int size);
-    [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr value);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr win,int cmd);
     static Mutex single;
@@ -44,7 +43,6 @@ partial class Sunny : Form {
                     if(p.MainWindowTitle=="Sunny OS • MAGI"){ShowWindow(p.MainWindowHandle,9);SetForegroundWindow(p.MainWindowHandle);break;}
                 return;
             }
-            SetProcessDpiAwarenessContext(new IntPtr(-4));
             if(args.Contains("--login"))for(int n=0;n<12&&Screen.AllScreens.Length<2;n++)Thread.Sleep(1000);
             Application.EnableVisualStyles();
             Directory.CreateDirectory(state);
@@ -323,7 +321,7 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
     }
     async void OpenSite(string key){
         if(key!="Music")DetachMirror();
-        string url=key=="Wallpaper"?"https://www.evangelion.jp/news/web_screen/":key=="Discord"?"https://discord.com/app":key=="Music"?musicHome:key=="Nexus"?"https://www.google.com/":chatHome,title=key=="Wallpaper"?"EVA ART":key=="Discord"?"COMMS / Discord":key=="Music"?"RESONANCE":key=="Nexus"?"NEXUS":"SUNNY AI";
+        string url=key=="Wallpaper"?"https://www.evangelion.jp/news/web_screen/":key=="Discord"?"https://discord.com/app":key=="Music"?musicHome:key=="Nexus"?"https://www.google.com/":chatHome,title=key=="Wallpaper"?"EVA ART":key=="Discord"?"COMMS / Discord":key=="Music"?"RESONANCE":key=="Nexus"?"NEXUS":"SUNNY";
         foreach(var other in panes.Where(x=>x.Key!=key))other.Value.Hide();
         if(panes.ContainsKey(key)){panes[key].Show();panes[key].BringToFront();players[key].Focus();return;}
         var pane=panes[key]=new Panel{Dock=DockStyle.Fill,BackColor=BackColor};
@@ -338,15 +336,9 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
         add("Magi","Open dashboard",false,Dashboard);
         add("Resonance","Open music player",key=="Music",Resonance);
         add("Comms","Open Discord",key=="Discord",()=>OpenSite("Discord"));
-        add("Sunny AI","Open Sunny AI",key=="Chat",()=>OpenSite("Chat"));
+        add("Sunny","Open Sunny",key=="Chat",()=>OpenSite("Chat"));
         add("Nexus","Open browser",key=="Nexus",()=>OpenSite("Nexus"));
         separator();
-        if(key!="Music"){
-            add("◀◀","Previous track",false,()=>MediaKey(177));
-            add("▶ / Ⅱ","Play or pause",false,()=>MediaKey(179));
-            add("▶▶","Next track",false,()=>MediaKey(176));
-            separator();
-        }
         add("←","Go back",false,()=>{if(web.CanGoBack)web.GoBack();});
         add("→","Go forward",false,()=>{if(web.CanGoForward)web.GoForward();});
         add("↻","Reload page",false,()=>{if(web.CoreWebView2!=null)web.Reload();});

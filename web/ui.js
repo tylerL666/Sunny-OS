@@ -39,7 +39,7 @@ function command(path,data){api(path,data).catch(e=>toast(e.message))}
 for(const page of ['Overview','Performance','Storage','Frost','Media','Mirror','Games','Comms','Reminders']){
  const b=make('button','',page);b.dataset.page=b.dataset.icon=page;document.querySelector('nav').append(b)
 }
-const chatButton=make('button','','ChatGPT')
+const chatButton=make('button','','Sunny')
 chatButton.prepend(icon('Chat'))
 chatButton.onclick=()=>command('chat',{base:getComputedStyle(document.body).getPropertyValue('--base').trim(),surface:getComputedStyle(document.body).getPropertyValue('--surface').trim(),ice:getComputedStyle(document.body).getPropertyValue('--ice').trim()})
 document.querySelector('nav').append(chatButton)
@@ -56,7 +56,7 @@ function show(page){
  if(page==='Games'&&!gameScanned)loadGames()
 }
 document.querySelectorAll('[data-page]').forEach(b=>{if(b.dataset.icon)b.prepend(icon(b.dataset.icon));b.onclick=()=>show(b.dataset.page)})
-function compact(on){document.body.classList.toggle('compact',on);$('compact').textContent=on?'Full view':'Compact';show('Overview');save('compact',on)}
+function compact(on){document.body.classList.toggle('compact',on);$('compact').hidden=!on;$('compact').textContent='Full view';show('Overview');save('compact',on)}
 $('compact').onclick=()=>compact(!document.body.classList.contains('compact'))
 compact(read('compact',false))
 let purrTimer

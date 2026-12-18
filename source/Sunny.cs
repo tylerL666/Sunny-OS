@@ -333,9 +333,9 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
             b.AccessibleName=tip;chromeTips.SetToolTip(b,tip);b.Click+=(o,e)=>action();bar.Controls.Add(b);return b;
         };
         Action separator=()=>bar.Controls.Add(new Panel{Width=6,Height=1,Margin=new Padding(1,0,1,0),BackColor=browserBackground,TabStop=false});
-        add("Magi","Open dashboard",false,Dashboard);
+        add("Overview","Open dashboard",false,Dashboard);
         add("Resonance","Open music player",key=="Music",Resonance);
-        add("Comms","Open Discord",key=="Discord",()=>OpenSite("Discord"));
+        add("Discord","Open Discord",key=="Discord",()=>OpenSite("Discord"));
         add("Sunny","Open Sunny",key=="Chat",()=>OpenSite("Chat"));
         add("Nexus","Open browser",key=="Nexus",()=>OpenSite("Nexus"));
         separator();

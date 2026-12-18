@@ -33,7 +33,9 @@
        if(startup)toast('SUNNY '+r.version+' ready · Settings → Update Center');
      }else{
        feed=r.repo;
-       u('Version').textContent='SUNNY OS  '+r.version;
+       u('Version').textContent='SunnyOS '+r.version;
+       $('sidebarVersion').textContent='Version '+r.version;
+       $('aboutVersion').textContent='SunnyOS '+r.version;
        const badge=$('test689');
        if(badge){
          badge.textContent='✓ Sunny OS · '+r.version+(r.backup?' · Rollback available':'');

@@ -32,7 +32,7 @@ let nextGeneration=0,nextSignature='',fastPollUntil=0,lastEmbeddedPoll=0
 const lookupGate=SunnyArtPolicy.createLookupGate();
 function prepareNext(meta){
  const next=meta?.next,key=SunnyArtPolicy.queueTrackKey(next);
- if(!meta?.playing||!key||key===SunnyArtPolicy.queueTrackKey(meta)||!SunnyArtPolicy.playerArtKey(next.urls))return;
+ if(!meta?.playing||!key||key===SunnyArtPolicy.queueTrackKey(meta)||!SunnyArtPolicy.playerArtKey(next.urls)){if(nextSignature){nextSignature='';nextGeneration++}return;}
  const signature=key+'|'+SunnyArtPolicy.playerArtKey(next.urls);
  if(signature===nextSignature)return;
  nextSignature=signature;
@@ -102,19 +102,10 @@ async function refreshCoverOnce(playerChanged=false){
  if(shownIdentity!==identity){
   $('artResolution').textContent=''
   $('artInfo').textContent=t?'Loading artwork…':'';if($('coverStatus'))$('coverStatus').textContent=t?'Finding artwork…':''
-  pendingClear=setTimeout(()=>{if(version===artVersion&&shownIdentity!==identity)applyCover('')},650)
+  // A new song never displays the previous track's image after the cache check.
  }
  if(!t){applyCover('');return}
  const key=SunnyArtPolicy.albumCacheKey(t)
- const file=await imageStore(albumKey(t)).catch(()=>null)
- if(version!==artVersion)return
- if(file){
-  const url=URL.createObjectURL(file),img=new Image();img.src=url
-  try{await img.decode();if(version!==artVersion){URL.revokeObjectURL(url);return}
-   customURL=url;bestQuality=0;bestCover='';bestSource='';bestKind='custom'
-   applyCover(url,img);$('artInfo').textContent='Custom artwork';if($('coverStatus'))$('coverStatus').textContent=img.naturalWidth+' × '+img.naturalHeight+' · Custom cover';$('clearAlbum').hidden=false;return
-  }catch{URL.revokeObjectURL(url)}
- }
  let origin=bestSource||'No cover', errors=[]
  function report(finished=false){
   if(version!==artVersion)return;
@@ -136,14 +127,25 @@ async function refreshCoverOnce(playerChanged=false){
  }
  const warm=coverMemory.get(key)
  if(warm){coverMemory.delete(key);coverMemory.set(key,warm)}
- if(warm&&SunnyArtPolicy.preferCover(Math.min(warm.probe.naturalWidth,warm.probe.naturalHeight),'catalog',bestQuality,bestKind)){
+ if(warm&&bestKind!=='custom'&&SunnyArtPolicy.preferCover(Math.min(warm.probe.naturalWidth,warm.probe.naturalHeight),'catalog',bestQuality,bestKind)){
   bestQuality=Math.min(warm.probe.naturalWidth,warm.probe.naturalHeight);bestCover=warm.url
   bestKind='catalog';bestSource=origin='Recent verified cover';applyCover(warm.url,warm.probe);report()
  }
  const queued=nextMemory.get(SunnyArtPolicy.queueTrackKey(t));
- if(queued&&SunnyArtPolicy.queueMatch(queued.next,t)&&SunnyArtPolicy.preferCover(Math.min(queued.probe.naturalWidth,queued.probe.naturalHeight),'player',bestQuality,bestKind)){
+ if(queued&&bestKind!=='custom'&&SunnyArtPolicy.queueMatch(queued.next,t)&&SunnyArtPolicy.preferCover(Math.min(queued.probe.naturalWidth,queued.probe.naturalHeight),'player',bestQuality,bestKind)){
   bestQuality=Math.min(queued.probe.naturalWidth,queued.probe.naturalHeight);bestCover=queued.url;
   bestKind='player';bestSource=origin='Preloaded player cover';applyCover(queued.url,queued.probe);report();
+ }
+ // Cached art is synchronous and appears before the custom look-up.
+ if(shownIdentity!==identity)applyCover('');
+ const file=await imageStore(albumKey(t)).catch(()=>null)
+ if(version!==artVersion)return
+ if(file){
+  const url=URL.createObjectURL(file),img=new Image();img.src=url
+  try{await img.decode();if(version!==artVersion){URL.revokeObjectURL(url);return}
+   customURL=url;bestQuality=0;bestCover='';bestSource='';bestKind='custom'
+   applyCover(url,img);$('artInfo').textContent='Custom artwork';if($('coverStatus'))$('coverStatus').textContent=img.naturalWidth+' × '+img.naturalHeight+' · Custom cover';$('clearAlbum').hidden=false;return
+  }catch{URL.revokeObjectURL(url)}
  }
  const thumb=playerChanged&&SunnyArtPolicy.playerArtKey(t.urls)?Promise.resolve():consider(rawArt,'Windows','windows')
  report()
@@ -289,5 +291,5 @@ $('refreshMusic').onclick=()=>{serial++;artKey='';lastArtRetry=-Infinity;if(trac
 $('listen').checked=read('listen',true)
 $('listen').onchange=()=>{save('listen',$('listen').checked);clearNext();serial++;source='auto';refreshMusic()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMusic()})
-setInterval(()=>{if(!document.hidden&&track?.playing)progress()},500)
+setInterval(()=>{if(!document.hidden&&track?.playing&&(!$('Media').hidden||!$('Overview').hidden))progress()},500)
 refreshMusic()

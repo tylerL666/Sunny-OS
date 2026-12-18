@@ -1,0 +1,60 @@
+/* SunnyOS 7.1 design tokens — shared dashboard surfaces, original EVA palette. */
+body{
+ --sun-gap:16px;--sun-radius:20px;--sun-control:12px;--sun-border:color-mix(in srgb,var(--ice) 20%,transparent);
+ --sun-text:#f1f5fb;--sun-secondary:color-mix(in srgb,var(--ice) 16%,#b9c5d5);
+ color:var(--sun-text);--muted:var(--sun-secondary)
+}
+header h2:before{content:none}
+header{min-height:48px;margin-bottom:10px;padding-block:8px}
+header h2{font-size:clamp(21px,1.4vw,27px);letter-spacing:-.02em}
+body[data-glass] :is(article,.stat,.gameCard,dialog){border-radius:var(--sun-radius)}
+body[data-glass] :is(aside,article,.stat,dialog){border-color:var(--sun-border)}
+body[data-glass=off] :is(aside,article,.stat,dialog,.impactDock,.stage,.player){backdrop-filter:none}
+body[data-glass=on] :is(article,.stat,dialog,.impactDock){box-shadow:inset 0 1px 0 #ffffff20,0 10px 30px #0003}
+aside .brand{font-weight:650;letter-spacing:-.035em}
+aside .tag{color:var(--muted);font-weight:500;letter-spacing:0}
+aside nav button,aside button[data-page]{border-radius:var(--sun-control);font-size:14px;min-height:42px;line-height:1.4}
+aside nav button.active{border-color:var(--sun-border);color:var(--sun-text)}
+:is(article,dialog) h3{font-size:19px;line-height:1.35;font-weight:600}
+:is(article,dialog) h4{font-size:15px;line-height:1.45;font-weight:600}
+:is(article,dialog) :is(button,select,input:not([type=checkbox],[type=range],[type=color])){border-radius:var(--sun-control)}
+.preferenceNav{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 var(--sun-gap);padding:5px;border:1px solid var(--sun-border);border-radius:16px;background:var(--glass-fill,var(--panel))}
+.preferenceNav button{background:transparent;border:1px solid transparent;border-radius:10px;padding:10px 14px;color:var(--muted);box-shadow:none}
+.preferenceNav [aria-pressed=true]{background:color-mix(in srgb,var(--ice) 14%,var(--base));color:var(--sun-text);border-color:var(--sun-border)}
+.preferenceNav button:hover{color:var(--sun-text)}
+#Settings>article{margin:0 0 var(--sun-gap);padding:clamp(18px,2vw,28px)}
+#Settings .option{gap:12px}
+#Settings details{border-radius:12px}
+#gameCoverStatus{color:var(--muted);display:block;margin:8px 0}
+#gameCoverStatus:empty{display:none}
+/* Use real available height, not a second toolbar row, for the cinematic surface. */
+body.nowStage main{position:relative;padding-top:0}
+body.nowStage:not(.immersive) header{min-height:46px;height:auto;margin-block:0;padding-block:6px;flex-shrink:0}
+body.inLibrary header{min-height:46px;margin-bottom:4px}
+body.inLibrary #musicTabs{margin-bottom:6px}
+body.nowStage #cinematic .stage{padding-block:clamp(14px,2.2vh,28px)}
+body.nowStage .withScene .trackInfo{text-shadow:none}
+#cinematic .bigArt{border-radius:20px}
+@media(min-width:1161px){
+ body.nowStage:not(.immersive) #musicTabs{position:absolute;top:3px;left:50%;transform:translateX(-50%);margin:0;width:max-content;max-width:48%;z-index:4;justify-content:center}
+ body.nowStage:not(.immersive) #musicTabs>div{padding:3px;border-radius:15px}
+ body.nowStage:not(.immersive) #musicTabs button{padding:5px 12px;font-size:13px}
+ body.nowStage #cinematic .deck{padding-block:clamp(12px,2.4vh,34px)}
+ body.nowStage #cinematic.withScene .deck{grid-template-columns:minmax(0,30%) minmax(0,34%);gap:4%}
+ body.nowStage #cinematic.withScene .sleeve{width:100%;max-width:min(52vh,610px)}
+ body.nowStage #cinematic.withScene .stageFoot{width:68%}
+ body.nowStage #cinematic:not(.withScene) .sleeve{max-width:min(52vh,650px)}
+}
+@media(max-width:1160px){
+ body.nowStage #musicTabs{margin-bottom:4px}
+ body.nowStage #musicTabs>div{padding:2px}
+ body.nowStage #musicTabs button{padding:5px 10px}
+}
+@media(max-width:760px){
+ .preferenceNav{overflow:auto;flex-wrap:nowrap}
+ .preferenceNav button{white-space:nowrap}
+ header{min-height:44px}
+ #Settings>article{padding:16px}
+ body.nowStage:not(.immersive) header{min-height:42px}
+}
+@media(prefers-reduced-motion:reduce){.preferenceNav button{transition:none}}

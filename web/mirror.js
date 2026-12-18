@@ -33,7 +33,7 @@
  }
  $('mirrorScan').onclick=scan;
  $('mirrorSetup').onclick=()=>command('mirrorsetup');
- $('mirrorRemote').onclick=()=>{show('Settings');requestAnimationFrame(()=>$('linkStart').scrollIntoView({block:'center'}))};
+ $('mirrorRemote').onclick=()=>{show('Settings');window.selectPreferences?.('phone');requestAnimationFrame(()=>$('linkStart').scrollIntoView({block:'center'}))};
  select.onchange=()=>detach('Choose Show in SUNNY to connect.');
  btn.onclick=()=>{
    if(key)return detach('Detached. Use Stop Mirroring on your iPhone to end AirPlay.');

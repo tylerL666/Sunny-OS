@@ -1,6 +1,6 @@
 'use strict';
 (()=>{
-const names={Overview:'Command',Performance:'Telemetry',Storage:'Storage',Frost:'Synchronize',Media:'Resonance',Mirror:'iPhone Mirror',Games:'Game library',Comms:'Comms',Reminders:'Reminders',Settings:'MAGI core'};
+const names={Overview:'Overview',Performance:'Performance',Storage:'Storage',Frost:'Lighting',Media:'Resonance',Mirror:'Phone mirror',Games:'Games',Comms:'Discord',Reminders:'Reminders',Settings:'Settings'};
 const units={magi:'MAGI CORE',rei:'EVA–00',unit01:'EVA–01',unit02:'EVA–02',unit03:'EVA–03',unit05:'EVA–05',unit06:'MARK.06',unit08:'EVA–08',unit09:'MARK.09',unit13:'EVA–13',nerv:'NERV',mass:'MASS PRODUCTION',wille:'WILLE'};
 const nav=document.querySelector('nav');
 for(const b of nav.querySelectorAll('[data-page]')){const t=[...b.childNodes].find(n=>n.nodeType===3);if(t)t.textContent=names[b.dataset.page]||t.textContent;}

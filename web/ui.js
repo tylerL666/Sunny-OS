@@ -52,7 +52,8 @@ function show(page){
  $('title').textContent=page;scrollTo(0,0)
  if(window.resonance)window.resonance(page==='Media')
  if(page==='Comms')command('discord',siteTheme());
- if(page==='Settings')getPrefs()
+ if(page==='Settings'){window.selectPreferences?.('updates');getPrefs()}
+ if(window.refreshTelemetry)window.refreshTelemetry()
  if(page==='Games'&&!gameScanned)loadGames()
 }
 document.querySelectorAll('[data-page]').forEach(b=>{if(b.dataset.icon)b.prepend(icon(b.dataset.icon));b.onclick=()=>show(b.dataset.page)})
@@ -74,9 +75,8 @@ $('pet').onclick=()=>{
 $('name').value=read('name','Tyler')
 function greeting(){
  const now=new Date(),hour=now.getHours()
- $('hello').textContent='Good '+(hour<12?'morning':hour<18?'afternoon':'evening')+($('name').value.trim()?', '+$('name').value.trim():'')+'.'
- $('date').textContent=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})
- $('clock').textContent=now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})
+ const values={hello:'Good '+(hour<12?'morning':hour<18?'afternoon':'evening')+($('name').value.trim()?', '+$('name').value.trim():'')+'.',date:now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}),clock:now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})};
+ for(const [id,value] of Object.entries(values))if($(id).textContent!==value)$(id).textContent=value
 }
 $('name').oninput=()=>{save('name',$('name').value);greeting()}
 function wall(v){$('hero').style.setProperty('--wall',v==='midnight'?'linear-gradient(140deg,#142638,#276c90 60%,#927bc8)':/^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(v)?'url("'+v+'")':'url("/eva/moon.jpg")')}
@@ -113,6 +113,7 @@ function stats(data){
  for(const [k,n] of v)if(Number.isFinite(n)){histories[k].push(n);if(histories[k].length>30)histories[k].shift()}
  for(const id of ['stats','detail']){
   const wrap=$(id)
+  if(wrap.closest('section')?.hidden)continue;
   if(!wrap.children.length)for(const [key] of v){
    const card=make(id==='stats'?'button':'article','stat');card.append(make('span','kind',key),make('strong'),make('small'),make('div'))
    if(id==='stats')card.onclick=()=>{if(document.body.classList.contains('compact'))compact(false);show('Performance')}
@@ -135,10 +136,13 @@ function stats(data){
   }
  }
 }
-let pending=false,timer
+let pending=false,timer,lastTelemetry=0
+function telemetryDelay(){return document.hidden&&!window.phoneLinked?30000:window.phoneLinked||!$('Overview').hidden||!$('Performance').hidden||!$('Storage').hidden?4000:12000}
+window.refreshTelemetry=()=>{if(pending)return;const visible=!$('Overview').hidden||!$('Performance').hidden||!$('Storage').hidden;if(visible||performance.now()-lastTelemetry>4000)poll()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.refreshTelemetry()})
 async function poll(){
  if(pending)return
- pending=true;clearTimeout(timer);$('retry').disabled=true
+ pending=true;clearTimeout(timer);$('retry').disabled=true;lastTelemetry=performance.now()
  let reason=''
  try{
   const d=await api('stats')
@@ -151,7 +155,7 @@ async function poll(){
   $('connection').textContent='Offline';stats({drives:[]});$('connection').classList.remove('ok')
  }finally{
   $('why').textContent=reason;$('notice').hidden=!reason
-  pending=false;$('retry').disabled=false;timer=setTimeout(poll,4000)
+  pending=false;$('retry').disabled=false;timer=setTimeout(poll,telemetryDelay())
  }
 }
 $('retry').onclick=poll
@@ -309,22 +313,22 @@ function findCover(key,g){
  const dialog=$('chooseCover')
  $('coverQuery').value=g.title
  $('matches').replaceChildren()
- $('coverStatus').textContent='Search sends this title to Steam. It only changes the picture.'
+ $('gameCoverStatus').textContent='Search sends this title to Steam. It only changes the picture.'
  $('searchCover').onsubmit=async e=>{
   e.preventDefault()
   const token=++coverRequest
   $('matches').replaceChildren()
-  $('coverStatus').textContent='Searching Steam…'
+  $('gameCoverStatus').textContent='Searching Steam…'
   try{
    const {items}=await api('artsearch',{query:$('coverQuery').value.trim()})
    if(token!==coverRequest)return
-   $('coverStatus').textContent=items.length?'Pick a cover.':'No results. Try a shorter title.'
+   $('gameCoverStatus').textContent=items.length?'Pick a cover.':'No results. Try a shorter title.'
    for(const item of items){
     if(!/^\d+$/.test(item.steamId))continue
     const b=make('button'),img=make('img')
     img.alt='';img.referrerPolicy='no-referrer'
     img.src='https://shared.fastly.steamstatic.com/steam/apps/'+item.steamId+'/library_600x900.jpg'
-    img.onerror=()=>{if(img.src.endsWith('header.jpg')){b.remove();if(!$('matches').childElementCount)$('coverStatus').textContent='No artwork available. Try a local picture.'}else img.src=img.src.replace('library_600x900.jpg','header.jpg')}
+    img.onerror=()=>{if(img.src.endsWith('header.jpg')){b.remove();if(!$('matches').childElementCount)$('gameCoverStatus').textContent='No artwork available. Try a local picture.'}else img.src=img.src.replace('library_600x900.jpg','header.jpg')}
     b.append(img,make('span','',item.title))
     b.onclick=()=>{
      if(!img.naturalWidth)return
@@ -333,7 +337,7 @@ function findCover(key,g){
     }
     $('matches').append(b)
    }
-  }catch(err){if(token===coverRequest)$('coverStatus').textContent=err.message}
+  }catch(err){if(token===coverRequest)$('gameCoverStatus').textContent=err.message}
  }
  dialog.showModal()
 }

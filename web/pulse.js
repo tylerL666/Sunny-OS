@@ -38,7 +38,7 @@
  gain.value=String(Math.min(150,Math.max(25,Number(read('pulseGain',100))||100)));
  function gainLabel(){$('pulsePercent').textContent=gain.value+'%'}
  gainLabel();gain.oninput=gainLabel;gain.onchange=()=>save('pulseGain',Number(gain.value));
- function canSample(){return !document.hidden&&((open&&running)||!settings.hidden)&&react.checked&&!quiet()&&!!bridge}
+ function canSample(){return !document.hidden&&((open&&running)||(!settings.hidden&&!$('musicPrefs').hidden))&&react.checked&&!quiet()&&!!bridge}
  function resetSignal(){
    baseline=previous=unchanged=level=0;
    light.style.opacity='0';meter.value=0;
@@ -48,7 +48,7 @@
    const p=Math.min(1,peak);
    const changed=Math.abs(p-previous)>.0001;
    unchanged=changed?0:unchanged+1;
-   if(!settings.hidden){
+   if(!settings.hidden&&!$('musicPrefs').hidden){
      meter.value=p;
      report(p<.001?'No signal on the default output':unchanged>50?'Level unchanged · check the output device':'Live Windows output');
    }
@@ -101,7 +101,7 @@
    pref.onchange=()=>{save(pref.id,pref.checked);sync()};
  }
  const change=new MutationObserver(sync);
- for(const el of [media,player,settings])change.observe(el,{attributes:true,attributeFilter:['hidden']});
+ for(const el of [media,player,settings,$('musicPrefs')])change.observe(el,{attributes:true,attributeFilter:['hidden']});
  change.observe(body,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',sync);
  for(const event of ['pointermove','keydown','focusin','wheel'])document.addEventListener(event,()=>{if(open)wake()},{passive:true,capture:true});

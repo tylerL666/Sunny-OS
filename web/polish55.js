@@ -8,6 +8,6 @@
  async function refresh(){const n=++version;try{const file=await imageStore(key);if(n!==version)return;const old=url;url=file?URL.createObjectURL(file):null;for(const im of imgs){im.src=url||'/ruby-head.png';im.classList.toggle('rubyCustom',!!url)}if(old)URL.revokeObjectURL(old);crop()}catch{toast('Could not load Ruby portrait.')}}
  $('rubyUpload').onclick=()=>choosePhoto(key,()=>{refresh();toast('Ruby portrait saved.')});
  $('rubyReset').onclick=()=>resetPhoto(key,()=>{ids.forEach((id,i)=>{$(id).value=defaults[i];save(id,defaults[i])});refresh()});
- $('openGallery55').onclick=()=>{document.querySelector('[data-page="Settings"]').click();requestAnimationFrame(()=>$('evaGallery').scrollIntoView({block:'center',behavior:document.body.classList.contains('quiet')?'auto':'smooth'}))};
+ $('openGallery55').onclick=()=>{show('Settings');window.selectPreferences?.('desktop');requestAnimationFrame(()=>$('evaGallery').scrollIntoView({block:'center',behavior:document.body.classList.contains('quiet')?'auto':'smooth'}))};
  refresh();
 })();

@@ -31,7 +31,7 @@ function api(key,data={}){
  return new Promise((resolve,reject)=>{
   if(!bridge)return reject(Error('Open Sunny.exe to use the desktop controls.'))
   const id=++sequence
-  const timer=setTimeout(()=>{requests.delete(id);reject(Error('No response from '+key+'. Try again.'))},key==='updates'?900000:['add','launch','login'].includes(key)?300000:key==='apply'?60000:14000)
+  const timer=setTimeout(()=>{requests.delete(id);reject(Error('No response from '+key+'. Try again.'))},key==='updates'?900000:['add','launch','login'].includes(key)?300000:key==='apply'?60000:key==='music'&&data.cmd==='albumart'?24000:14000)
   requests.set(id,{resolve,reject,timer});bridge.postMessage({id,key,data})
  })
 }

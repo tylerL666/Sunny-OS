@@ -2,7 +2,7 @@
 import base64,contextlib,json,os,re,secrets,sqlite3,threading,time,unicodedata,urllib.parse,urllib.request
 from pathlib import Path
 from collections import OrderedDict
-from concurrent.futures import Future
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 DB=Path(os.environ.get('LOCALAPPDATA',Path.home()))/'SunnyOS'/'Rei'/'AlbumArt.sqlite3'
 OPTIONS={}
 GUARD=threading.Lock()
@@ -13,6 +13,9 @@ RAM_LIMIT=12*1024**2
 RAM_COUNT=4
 INFLIGHT={}
 CACHE_GUARD=threading.Lock()
+ALT_POOL=ThreadPoolExecutor(max_workers=3,thread_name_prefix='art-catalog')
+ALT_SLOTS=threading.BoundedSemaphore(3)
+ALT_RATE=[]
 
 def valid(ok,why):
     if not ok:raise ValueError(why)
@@ -217,9 +220,161 @@ def download(row,deadline):
         except Exception:pass
         if time.monotonic()>=deadline-.25:break
     return best if quality>=320 else None
+# Alternate catalogs use only public metadata and approved image hosts.
+def https_host(url,allowed):
+    try:
+        u=urllib.parse.urlsplit(url)
+        return u.scheme=='https' and not u.username and not u.password and u.port is None and allowed(u.hostname or '')
+    except ValueError:return False
+def archive_host(host):
+    return host=='coverartarchive.org' or host=='archive.org' or host.endswith('.archive.org')
+def deezer_host(host):
+    return host=='api.deezer.com' or host.endswith('.dzcdn.net')
+def scoped_fetch(url,deadline,limit,allowed):
+    valid(https_host(url,allowed),'Untrusted provider URL')
+    class Redirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self,req,fp,code,msg,headers,newurl):
+            u=urllib.parse.urlsplit(newurl)
+            if u.scheme=='http' and allowed(u.hostname or ''):
+                newurl=u._replace(scheme='https').geturl()
+            valid(https_host(newurl,allowed),'Untrusted provider redirect')
+            return super().redirect_request(req,fp,code,msg,headers,newurl)
+    remaining=deadline-time.monotonic()
+    if remaining<.25:raise TimeoutError()
+    request=urllib.request.Request(url,headers={'User-Agent':'SunnyOS/7.0.5 (https://github.com/tylerL666/Sunny-OS)'})
+    with urllib.request.build_opener(Redirect()).open(request,timeout=min(5,remaining)) as res:
+        valid(https_host(res.url,allowed),'Untrusted provider response')
+        data=res.read(limit+1)
+    valid(len(data)<=limit,'Artwork response too large')
+    return data
+def verified_artist(name,names):
+    return key(name) in {key(n) for n in names} or any(credits(name)==credits(n) for n in names)
+def alternate_rate():
+    with GUARD:
+        now=time.monotonic()
+        ALT_RATE[:]=[x for x in ALT_RATE if now-x<60]
+        if len(ALT_RATE)>=12:return False
+        ALT_RATE.append(now)
+    return True
+def deezer_art(who,song,release,deadline,settings):
+    names=aliases(who,settings)
+    qkey='deezer-v1:'+key(who)+'|'+title(song)+'|'+album(release)
+    rows=memo(qkey)
+    if rows is None:
+        rows=[]
+        for term in (names[0]+' '+track_text(song),track_text(song)):
+            if time.monotonic()>=deadline-1 or not alternate_rate():break
+            try:
+                query=urllib.parse.urlencode(dict(q=clean(term),limit=40))
+                response=json.loads(scoped_fetch('https://api.deezer.com/search?'+query,deadline,1000000,deezer_host))
+            except Exception:continue
+            for item in response.get('data',[]):
+                name=clean(item.get('artist',{}).get('name'))
+                record=item.get('album',{})
+                alb=clean(record.get('title'))
+                url=record.get('cover_xl') or record.get('cover_big') or ''
+                if not verified_artist(name,names) or title(item.get('title'))!=title(song):continue
+                if album(release) and album(alb)!=album(release):continue
+                if not https_host(url,lambda h:h.endswith('.dzcdn.net')):continue
+                rows.append(dict(artist=name,album=alb,url=url,via='deezer'))
+            if rows:break
+        # Don't choose arbitrarily between different albums when the player omitted its release.
+        if len({album(r['album']) for r in rows})!=1:rows=[]
+        remember(qkey,rows[:3],43200 if rows else 120)
+    for row in rows[:2]:
+        try:
+            data=scoped_fetch(row['url'],deadline,4000000,deezer_host)
+            w,h=jpeg_dimensions(data)
+            if min(w,h)>=320 and max(w,h)<=4096:return row,data
+        except Exception:continue
+    return None
+def mb_json(path,query,deadline):
+    global LAST_MB
+    while True:
+        with GUARD:
+            delay=1.1-(time.monotonic()-LAST_MB)
+            if delay<=0:
+                LAST_MB=time.monotonic();break
+        if time.monotonic()+delay>=deadline-.25:raise TimeoutError()
+        time.sleep(delay)
+    return json.loads(fetch('https://musicbrainz.org/ws/2/'+path+'?'+urllib.parse.urlencode(query),deadline,1200000))
+def mbid(value):
+    return bool(re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}',str(value),re.I))
+def archive_art(who,song,release,deadline,settings):
+    if not album(release):return None
+    names=aliases(who,settings)
+    ident='archive-v1:'+key(who)+'|'+album(release)
+    rows=memo(ident)
+    if rows is None:
+        # Album title search avoids punctuation problems in artist queries. Every
+        # result still must pass the exact canonical artist and album comparison.
+        name=re.sub(r'\s+[-–]\s+(?:single|ep)$','',release,flags=re.I)
+        term='release:"'+re.sub(r'["\\]',' ',name)+'"'
+        found=mb_json('release/',dict(query=term,fmt='json',limit=25),deadline).get('releases',[])
+        rows=[]
+        for item in found:
+            ars=item.get('artist-credit',[])
+            artistname=''.join(clean(a.get('name') or a.get('artist',{}).get('name'))+str(a.get('joinphrase','')) for a in ars).strip()
+            if not verified_artist(artistname,names) or album(item.get('title'))!=album(release):continue
+            if item.get('status','Official').casefold()!='official':continue
+            rid=item.get('id');gid=item.get('release-group',{}).get('id')
+            if not mbid(rid) or not mbid(gid):continue
+            rows.append(dict(artist=artistname,album=clean(item['title']),rid=rid,gid=gid,via='archive'))
+        if len({r['gid'] for r in rows})!=1:rows=[]
+        remember(ident,rows[:4],604800 if rows else 300)
+    if not rows:return None
+    row=rows[0]
+    for kind,value in [('release-group',row['gid']),('release',row['rid'])]:
+        try:
+            data=scoped_fetch('https://coverartarchive.org/'+kind+'/'+value+'/front-1200',deadline,4000000,archive_host)
+            w,h=jpeg_dimensions(data)
+            if 320<=min(w,h) and max(w,h)<=4096:return row,data
+        except Exception:continue
+    # Sometimes the release has no archive image but MusicBrainz links to a
+    # specific Apple album. A verified direct lookup bypasses ambiguous search.
+    if time.monotonic()<deadline-1.5:
+        detail=mb_json('release/'+row['rid'],dict(inc='url-rels',fmt='json'),deadline)
+        for rel in detail.get('relations',[]):
+            link=rel.get('url',{}).get('resource','')
+            u=urllib.parse.urlsplit(link)
+            match=re.search(r'/album/(?:[^/]+/)?(\d+)/?$',u.path)
+            if u.netloc!='music.apple.com' or u.scheme!='https' or not match:continue
+            result=json.loads(fetch('https://itunes.apple.com/lookup?'+urllib.parse.urlencode(dict(id=match.group(1),entity='song')),deadline,1200000))
+            for item in result.get('results',[]):
+                url=item.get('artworkUrl100','')
+                if not verified_artist(clean(item.get('artistName')),names) or album(item.get('collectionName'))!=album(release) or not trusted(url):continue
+                if item.get('wrapperType')=='track' and title(item.get('trackName'))!=title(song):continue
+                direct=dict(artist=clean(item.get('artistName')),album=clean(item.get('collectionName')),url=url,via='linked-apple')
+                data=download(direct,deadline)
+                if data:return direct,data
+    return None
+def submit_alt(fn,*args):
+    if not ALT_SLOTS.acquire(blocking=False):return None
+    try:job=ALT_POOL.submit(fn,*args)
+    except Exception:
+        ALT_SLOTS.release();return None
+    job.add_done_callback(lambda _: ALT_SLOTS.release())
+    return job
+def secondary_art(who,song,release,deadline,settings):
+    funcs=[deezer_art]+([archive_art] if album(release) else [])
+    jobs=[j for fn in funcs if (j:=submit_alt(fn,who,song,release,deadline,settings)) is not None]
+    best=None;quality=0
+    try:
+        for job in as_completed(jobs,timeout=max(.1,deadline-time.monotonic())):
+            try:result=job.result()
+            except Exception:continue
+            if not result:continue
+            row,data=result;q=min(jpeg_dimensions(data))
+            if q>quality:
+                best=result;quality=q
+                if q>=1000:break
+    except TimeoutError:pass
+    finally:
+        for job in jobs:job.cancel()
+    return best
 def lookup(d):
     op=d.get('op','auto');who=artist(d.get('artist'));song=clean(d.get('title'));release=clean(d.get('album'))
-    deadline=time.monotonic()+12
+    deadline=time.monotonic()+19
     if op in ('save','remove','pref'):
         with db() as c:
             if op=='pref':c.execute("INSERT OR REPLACE INTO prefs VALUES('mb',?)",(int(bool(d.get('enabled'))),))
@@ -280,13 +435,29 @@ def lookup(d):
             return dict(reason='No shared verified album cover; retrying later')
         return shared
     try:
-        rows,names=choices(who,song,release,False,deadline,settings)
+        # Reserve time for independent catalogs so a slow primary cannot
+        # consume the whole request. The existing online fallback preference
+        # controls MusicBrainz and the additional public artwork services.
+        primary_deadline=min(deadline,time.monotonic()+7) if settings['mb'] else deadline
         result=dict(reason='No verified cover · try Artwork library')
-        for row in rows[:3]:
-            data=download(row,deadline)
-            if not data:continue
-            # Only share an album-level cache entry if the result corroborates
-            # the reported album. A different-release track fallback is song-only.
+        chosen=None;quality=0
+        try:
+            rows,names=choices(who,song,release,False,primary_deadline,settings)
+            for row in rows[:3]:
+                data=download(row,primary_deadline)
+                if not data:continue
+                q=min(jpeg_dimensions(data))
+                if chosen is None or q>quality:chosen=(row,data);quality=q
+                if q>=1000:break
+        except Exception:
+            result=dict(reason='Apple catalog unavailable')
+        if settings['mb'] and (chosen is None or quality<720) and time.monotonic()<deadline-1:
+            other=secondary_art(who,song,release,deadline,settings)
+            if other and (chosen is None or min(jpeg_dimensions(other[1]))>quality):
+                chosen=other
+        if chosen:
+            row,data=chosen
+            # Never cache a different-release track match as album artwork.
             if not album(release) or album(release)==album(row['album']):
                 with CACHE_GUARD:
                     RAM_COVERS[ident]=(row['artist'],row['album'],data)
@@ -294,7 +465,8 @@ def lookup(d):
                     while len(RAM_COVERS)>RAM_COUNT or sum(len(v[2]) for v in RAM_COVERS.values())>RAM_LIMIT:
                         RAM_COVERS.popitem(last=False)
             result=encoded(data,row['via'],row['artist'],row['album'])
-            break
+        elif settings['mb']:
+            result=dict(reason='No verified HD cover from Apple, Deezer or Cover Art Archive')
         pending.set_result(result)
         return result
     except Exception as ex:

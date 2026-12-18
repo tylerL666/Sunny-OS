@@ -2,6 +2,7 @@ import sqlite3
 from contextlib import closing
 import tempfile
 import unittest
+import json
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -15,6 +16,7 @@ class MemoryArtworkTest(unittest.TestCase):
         self.patch=patch.object(a,'DB',self.db)
         self.patch.start()
         a.RAM_COVERS.clear()
+        with a.db() as con:con.execute("INSERT OR REPLACE INTO prefs VALUES('mb',0)")
     def tearDown(self):
         a.RAM_COVERS.clear()
         self.patch.stop()
@@ -53,6 +55,42 @@ class MemoryArtworkTest(unittest.TestCase):
         with patch.object(a,'search',side_effect=search):
             rows,_=a.choices('$uicideboy$',row['title'],row['album'],False,999999999,{'names':[],'mb':False})
         self.assertEqual([r['artist'] for r in rows],['$uicideboy$'])
+    @staticmethod
+    def jpeg(size):
+        return b'\xff\xd8\xff\xc0\x00\x11\x08'+size.to_bytes(2,'big')*2+b'\x03\x01\x11\x00\x02\x11\x00\x03\x11\x00'
+    def test_deezer_rejects_wrong_artist_and_album(self):
+        def item(who,album,url):
+            return {'artist':{'name':who},'title':'Song','album':{'title':album,'cover_xl':url}}
+        correct='https://e-cdns-images.dzcdn.net/images/cover/correct.jpg'
+        payload={'data':[item('Wrong','Release','https://e-cdns-images.dzcdn.net/wrong.jpg'),item('Artist','Other','https://e-cdns-images.dzcdn.net/other.jpg'),item('Artist','Release',correct)]}
+        def fake(url,*args):
+            return json.dumps(payload).encode() if 'api.deezer.com' in url else self.jpeg(1000)
+        with patch.object(a,'scoped_fetch',side_effect=fake),patch.object(a,'alternate_rate',return_value=True):
+            row,data=a.deezer_art('Artist','Song','Release',999999999,{'names':[],'mb':True})
+        self.assertEqual(row['url'],correct)
+        self.assertEqual(a.jpeg_dimensions(data),(1000,1000))
+    def test_cover_archive_requires_exact_artist_release_and_group(self):
+        rid='7b6ae045-35bc-4ffb-98ec-cf40dda5b575';gid='6040ed65-86ab-4a69-9fdc-996e14eeb218'
+        release={'id':rid,'release-group':{'id':gid},'title':'Grey Sheep II','status':'Official','artist-credit':[{'name':'$uicideboy$'}]}
+        wrong=dict(release,**{'artist-credit':[{'name':'Wrong'}]})
+        with patch.object(a,'mb_json',return_value={'releases':[wrong,release]}),patch.object(a,'scoped_fetch',return_value=self.jpeg(1200)) as fetch:
+            row,data=a.archive_art('$uicideboy$','A Girl Named Drool and a Pack of Kools','Grey Sheep II',999999999,{'names':[],'mb':True})
+        self.assertEqual(row['via'],'archive')
+        self.assertIn(gid,fetch.call_args.args[0])
+        self.assertEqual(a.jpeg_dimensions(data),(1200,1200))
+    def test_alternate_catalog_used_when_apple_fails(self):
+        with a.db() as con:con.execute("INSERT OR REPLACE INTO prefs VALUES('mb',1)")
+        row={'artist':'Artist','album':'Release','via':'deezer'}
+        with patch.object(a,'choices',side_effect=ValueError('Apple unavailable')),patch.object(a,'secondary_art',return_value=(row,self.jpeg(1000))) as fallback:
+            result=a.lookup({'artist':'Artist','title':'Song','album':'Release'})
+            self.assertEqual(result['via'],'deezer')
+            self.assertEqual(a.lookup({'artist':'Artist','title':'Other','album':'Release'})['via'],'memory')
+        self.assertEqual(fallback.call_count,1)
+    def test_provider_host_allowlist(self):
+        self.assertTrue(a.https_host('https://ia123.archive.org/art.jpg',a.archive_host))
+        self.assertFalse(a.https_host('https://archive.org.attacker.example/art.jpg',a.archive_host))
+        self.assertFalse(a.https_host('https://archive.org@attacker.example/art.jpg',a.archive_host))
+        self.assertFalse(a.https_host('http://archive.org/art.jpg',a.archive_host))
     def test_same_album_requests_share_lookup(self):
         data={'artist':'Artist','album':'Release','title':'Song'}
         row={'artist':'Artist','album':'Release','url':'https://a.mzstatic.com/image','via':'song'}

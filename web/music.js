@@ -168,9 +168,9 @@ async function refreshCoverOnce(playerChanged=false){
   if(version!==artVersion||(bestKind==='catalog'&&bestQuality>=720))return
   try{
    const result=await api('music',{cmd:'albumart',title:t.title,artist:t.artist,album:t.album})
-   if(result.url)await consider(result.url,(['database','memory'].includes(result.via)?'Recent HD cover':result.via==='album'?'Apple album':'Apple track')+(result.match?' · '+result.match:''),'catalog',!t.album||artNorm(t.album)===artNorm(result.release))
+   if(result.url)await consider(result.url,(['database','memory'].includes(result.via)?'Recent HD cover':result.via==='album'?'Apple album':result.via==='deezer'?'Deezer':result.via==='archive'?'Cover Art Archive':result.via==='linked-apple'?'Linked Apple album':'Apple track')+(result.match?' · '+result.match:''),'catalog',!t.album||artNorm(t.album)===artNorm(result.release))
    else errors.push(result.reason||'No catalog match')
-  }catch{errors.push('Catalog unavailable')}
+  }catch(e){errors.push(String(e?.message||'Catalog unavailable').slice(0,130))}
  }
  await Promise.allSettled([thumb,player(),catalog()])
  report(true)

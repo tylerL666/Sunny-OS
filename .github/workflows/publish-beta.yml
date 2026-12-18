@@ -1,0 +1,64 @@
+name: Publish SunnyOS beta
+on:
+  push:
+    branches:
+      - publish/beta
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sunnyos-beta-release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    uses: ./.github/workflows/windows-build.yml
+    permissions:
+      contents: read
+
+  publish:
+    if: github.repository == 'tylerL666/Sunny-OS' && github.ref == 'refs/heads/publish/beta'
+    needs: test
+    runs-on: windows-2022
+    timeout-minutes: 20
+    environment: sunnyos-beta-publisher
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Sign and publish the tested release
+        shell: powershell
+        env:
+          SUNNYOS_SIGNING_KEY: ${{ secrets.SUNNYOS_SIGNING_KEY }}
+          TESTED_PACKAGE_SHA256: ${{ needs.test.outputs.package_sha256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!$env:SUNNYOS_SIGNING_KEY) { throw 'Configure the restricted environment signing secret first.' }
+          if ($env:TESTED_PACKAGE_SHA256 -notmatch '^[a-f0-9]{64}$') { throw 'No verified CI package digest.' }
+          Add-Type -AssemblyName System.Security
+          $original = $env:LOCALAPPDATA
+          $temp = Join-Path $env:RUNNER_TEMP ('SunnyOS-Release-' + [Guid]::NewGuid().ToString('N'))
+          $keyBytes = $null
+          try {
+            $env:LOCALAPPDATA = $temp
+            $dir = Join-Path $temp 'SunnyOS\Publisher'
+            [void][IO.Directory]::CreateDirectory($dir)
+            $keyBytes = [Convert]::FromBase64String($env:SUNNYOS_SIGNING_KEY.Trim())
+            Remove-Item Env:SUNNYOS_SIGNING_KEY
+            $protected = [Security.Cryptography.ProtectedData]::Protect($keyBytes,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser)
+            [IO.File]::WriteAllBytes((Join-Path $dir 'private.dpapi'),$protected)
+            [Array]::Clear($keyBytes,0,$keyBytes.Length)
+            $keyBytes = $null
+            $version = (Get-Content -LiteralPath VERSION -Raw).Trim()
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File '.\Publish-SunnyOS.ps1' -Channel beta -Ref $env:GITHUB_SHA -Notes "SunnyOS $version beta" -TestedPackageSha256 $env:TESTED_PACKAGE_SHA256 -Publish
+            if ($LASTEXITCODE -ne 0) { throw 'Beta publication did not complete.' }
+          } finally {
+            if ($keyBytes) { [Array]::Clear($keyBytes,0,$keyBytes.Length) }
+            Remove-Item Env:SUNNYOS_SIGNING_KEY -ErrorAction SilentlyContinue
+            $env:LOCALAPPDATA = $original
+            if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
+          }

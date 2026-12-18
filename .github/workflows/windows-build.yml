@@ -5,6 +5,7 @@ on:
       - main
       - fix/restore-source-layout
       - 'release/**'
+      - 'dev/**'
   pull_request:
     branches:
       - main
@@ -36,3 +37,35 @@ jobs:
             throw 'Compiler did not produce Sunny-Browser.exe.'
           }
           Write-Host 'SunnyOS Windows compilation passed.'
+      - name: Prepare release package and compile its contents
+        shell: powershell
+        run: |
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File '.\Publish-SunnyOS.ps1' -OutputDirectory "$env:RUNNER_TEMP\SunnyOS-Prepared"
+          if ($LASTEXITCODE -ne 0) { throw 'Release preparation failed.' }
+      - name: Test signed manifest with an isolated CI test key
+        shell: powershell
+        run: |
+          $zip = @(Get-ChildItem -LiteralPath "$env:RUNNER_TEMP\SunnyOS-Prepared" -Recurse -File -Filter 'SunnyOS.zip')
+          if ($zip.Count -ne 1) { throw 'Expected exactly one release ZIP.' }
+          $original = $env:LOCALAPPDATA
+          $testRoot = Join-Path $env:RUNNER_TEMP 'SunnyOS-Signing-Test'
+          $env:LOCALAPPDATA = $testRoot
+          try {
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File '.\Publisher.ps1' -Repo tylerL666/Sunny-OS -Channel beta -Zip $zip[0].FullName -Notes 'CI test only'
+            if ($LASTEXITCODE -ne 0) { throw 'CI test signing failed.' }
+            $share = Join-Path $testRoot 'SunnyOS\Publisher\Share'
+            $publisher = Get-Content -LiteralPath (Join-Path $share 'publisher.json') -Raw | ConvertFrom-Json
+            $manifest = Get-Content -LiteralPath (Join-Path $share 'beta.json') -Raw | ConvertFrom-Json
+            if ($manifest.sha256 -ne (Get-FileHash -LiteralPath $zip[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()) {
+              throw 'Signed ZIP checksum mismatch.'
+            }
+            $verify = Join-Path $testRoot 'verification'
+            New-Item -ItemType Directory -Path $verify | Out-Null
+            [IO.File]::WriteAllText((Join-Path $verify 'public.xml'), $publisher.public)
+            Copy-Item -LiteralPath (Join-Path $share 'beta.json') -Destination (Join-Path $verify 'release.json')
+            Copy-Item -LiteralPath (Join-Path $share 'beta.sig') -Destination (Join-Path $verify 'release.sig')
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File '.\app\verify.ps1' -Folder $verify
+            if ($LASTEXITCODE -ne 0) { throw 'Test manifest signature failed verification.' }
+          } finally {
+            $env:LOCALAPPDATA = $original
+          }

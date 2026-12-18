@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
 using System.Diagnostics;
@@ -29,6 +30,7 @@ partial class Sunny : Form {
     bool full=false,closed=false;
     Rectangle saved;
     FormWindowState savedState;
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window,int attribute,ref int value,int size);
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr value);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr win,int cmd);
@@ -75,10 +77,12 @@ partial class Sunny : Form {
             WindowState=savedState;
         }
         full=!full;
+        ThemeCaption();
     }
     Sunny(){
         VoiceInit();
         Text="Sunny OS • MAGI";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        HandleCreated+=(a,b)=>ThemeCaption();
         BackColor=Color.FromArgb(8,17,29);StartPosition=FormStartPosition.Manual;MinimumSize=new Size(380,440);
         if(File.Exists(preference))choice=File.ReadAllText(preference).Trim();
         var r=Target().WorkingArea;Bounds=new Rectangle(r.X+20,r.Y+20,860,600);
@@ -105,7 +109,7 @@ partial class Sunny : Form {
                 MessageBox.Show("Extract the entire folder and check the Microsoft Edge WebView2 Runtime.\n\n"+ex.Message,"Sunny OS");Close();
             }
         };
-        FormClosed+=(a,b)=>{closed=true;DetachMirror();StopVoice();voiceLimit.Dispose();ReleaseOutput();try{if(worker!=null&&!worker.HasExited){worker.StandardInput.Close();if(!worker.WaitForExit(600))worker.Kill();}}catch{}};
+        FormClosed+=(a,b)=>{closed=true;chromeTips.Dispose();DetachMirror();StopVoice();voiceLimit.Dispose();ReleaseOutput();try{if(worker!=null&&!worker.HasExited){worker.StandardInput.Close();if(!worker.WaitForExit(600))worker.Kill();}}catch{}};
     }
     Dictionary<string,Panel> panes=new Dictionary<string,Panel>();
     Dictionary<string,WebView2> players=new Dictionary<string,WebView2>();
@@ -150,6 +154,76 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
     bool chatEva=true;
     Color browserBackground=Color.FromArgb(8,14,23);
     Dictionary<string,FlowLayoutPanel> browserBars=new Dictionary<string,FlowLayoutPanel>();
+    // Lightweight, accessible native buttons with the same palette as the dashboard.
+    sealed class ChromeButton : Button {
+        Color surface,accent;
+        bool pointer,pressed;
+        public bool CurrentTab {get;set;}
+        public ChromeButton(string label,bool current,Color background,Color panel,Color highlight){
+            Text=label;CurrentTab=current;Font=new Font("Segoe UI Semibold",9.5f);
+            FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;
+            UseVisualStyleBackColor=false;AutoSize=true;AutoSizeMode=AutoSizeMode.GrowAndShrink;
+            Margin=new Padding(2,3,2,3);Padding=new Padding(0);MinimumSize=new Size(30,30);
+            SetPalette(background,panel,highlight);
+        }
+        internal void SetPalette(Color background,Color panel,Color highlight){
+            BackColor=background;surface=panel;accent=highlight;ForeColor=Color.FromArgb(226,232,242);Invalidate();
+        }
+        static Color Mix(Color a,Color b,float fraction){
+            return Color.FromArgb((int)(a.R+(b.R-a.R)*fraction),(int)(a.G+(b.G-a.G)*fraction),(int)(a.B+(b.B-a.B)*fraction));
+        }
+        public override Size GetPreferredSize(Size proposed){
+            var text=TextRenderer.MeasureText(Text,Font,new Size(2000,2000),TextFormatFlags.SingleLine|TextFormatFlags.NoPadding);
+            int pad=Math.Max(18,Font.Height+4);
+            return new Size(Math.Max(34,text.Width+pad),Math.Max(32,Font.Height+14));
+        }
+        static GraphicsPath Rounded(RectangleF rectangle,float radius){
+            var path=new GraphicsPath();float diameter=radius*2;
+            path.AddArc(rectangle.X,rectangle.Y,diameter,diameter,180,90);
+            path.AddArc(rectangle.Right-diameter,rectangle.Y,diameter,diameter,270,90);
+            path.AddArc(rectangle.Right-diameter,rectangle.Bottom-diameter,diameter,diameter,0,90);
+            path.AddArc(rectangle.X,rectangle.Bottom-diameter,diameter,diameter,90,90);
+            path.CloseFigure();return path;
+        }
+        protected override void OnPaint(PaintEventArgs e){
+            var g=e.Graphics;g.Clear(BackColor);g.SmoothingMode=SmoothingMode.AntiAlias;
+            if(Width<6||Height<6)return;
+            var r=new RectangleF(1.5f,1.5f,Width-3f,Height-3f);
+            float radius=Math.Min(11f,Math.Min(r.Width,r.Height)/2f);
+            Color fill=CurrentTab?Mix(surface,accent,.18f):Mix(BackColor,surface,.64f);
+            if(pointer)fill=Mix(fill,accent,.10f);
+            if(pressed)fill=Mix(fill,accent,.20f);
+            using(var path=Rounded(r,radius))
+            using(var brush=new SolidBrush(fill))
+            using(var border=new Pen(CurrentTab?Mix(surface,accent,.68f):Mix(surface,accent,pointer ? .28f : .10f))){
+                g.FillPath(brush,path);g.DrawPath(border,path);
+            }
+            Color ink=CurrentTab?Mix(accent,Color.White,.28f):ForeColor;
+            if(!Enabled)ink=Mix(BackColor,ink,.45f);
+            TextRenderer.DrawText(g,Text,Font,ClientRectangle,ink,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
+            if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(ClientRectangle,-5,-5),ink,fill);
+        }
+        protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);pointer=true;Invalidate();}
+        protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);pointer=false;pressed=false;Invalidate();}
+        protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);pressed=e.Button==MouseButtons.Left;Invalidate();}
+        protected override void OnMouseUp(MouseEventArgs e){base.OnMouseUp(e);pressed=false;Invalidate();}
+        protected override void OnGotFocus(EventArgs e){base.OnGotFocus(e);Invalidate();}
+        protected override void OnLostFocus(EventArgs e){base.OnLostFocus(e);pressed=false;Invalidate();}
+    }
+    readonly ToolTip chromeTips=new ToolTip{InitialDelay=500,AutoPopDelay=6000,ReshowDelay=150};
+    static int ColorRef(Color c){return c.R|(c.G<<8)|(c.B<<16);}
+    void ThemeCaption(){
+        if(!IsHandleCreated)return;
+        try{
+            int dark=1;
+            if(DwmSetWindowAttribute(Handle,20,ref dark,4)!=0)DwmSetWindowAttribute(Handle,19,ref dark,4);
+            // Windows 11 permits custom non-client colors; older Windows ignores these.
+            int caption=ColorRef(browserBackground),text=ColorRef(Color.FromArgb(226,232,242)),border=ColorRef(browserBase);
+            DwmSetWindowAttribute(Handle,35,ref caption,4);
+            DwmSetWindowAttribute(Handle,36,ref text,4);
+            DwmSetWindowAttribute(Handle,34,ref border,4);
+        }catch{}
+    }
     async void ApplyChatTheme(){
         try{
             WebView2 w; if(!players.TryGetValue("Chat",out w)||w.CoreWebView2==null)return;
@@ -162,7 +236,16 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
     void BrowserTheme(Dictionary<string,object> d){
         try { browserBase=ColorTranslator.FromHtml((string)d["surface"]); browserAccent=ColorTranslator.FromHtml((string)d["ice"]); } catch {}
         try { browserBackground=ColorTranslator.FromHtml((string)d["base"]); } catch {}
-        foreach(var bar in browserBars.Values){if(bar.IsDisposed)continue;bar.BackColor=browserBackground;foreach(Control c in bar.Controls){c.ForeColor=browserAccent;if(c is Button){c.BackColor=browserBase;((Button)c).FlatAppearance.MouseOverBackColor=ControlPaint.Light(browserBase,0.18f);}}}
+        foreach(var bar in browserBars.Values){
+            if(bar.IsDisposed)continue;
+            bar.BackColor=browserBackground;
+            foreach(Control c in bar.Controls){
+                var chrome=c as ChromeButton;
+                if(chrome!=null)chrome.SetPalette(browserBackground,browserBase,browserAccent);
+                else {c.ForeColor=Color.FromArgb(226,232,242);if(c is TextBox)c.BackColor=browserBase;}
+            }
+        }
+        ThemeCaption();
         ApplyChatTheme();ApplyDiscordTheme();ApplyMusicTheme();
     }
     bool discordEva=true;
@@ -245,29 +328,37 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
         if(panes.ContainsKey(key)){panes[key].Show();panes[key].BringToFront();players[key].Focus();return;}
         var pane=panes[key]=new Panel{Dock=DockStyle.Fill,BackColor=BackColor};
         var web=players[key]=new WebView2{Dock=DockStyle.Fill,DefaultBackgroundColor=BackColor};
-        var bar=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,BackColor=browserBackground,Padding=new Padding(12,6,12,6),WrapContents=true};
+        var bar=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,BackColor=browserBackground,Padding=new Padding(8,4,8,4),WrapContents=true};
         if(key!="Music")browserBars[key]=bar;
-        Action<string,Action> add=(buttonLabel,act)=>{
-            var b=new Button{AutoSize=true,FlatStyle=FlatStyle.Flat,BackColor=browserBase,ForeColor=browserAccent,Text=buttonLabel,Font=new Font("Segoe UI Semibold",10),Padding=new Padding(7,4,7,4)};
-            b.FlatAppearance.BorderSize=0;b.FlatAppearance.MouseOverBackColor=ControlPaint.Light(browserBase,0.18f);b.Margin=new Padding(3);b.Click+=(o,e)=>act();bar.Controls.Add(b);
+        Func<string,string,bool,Action,ChromeButton> add=(label,tip,active,action)=>{
+            var b=new ChromeButton(label,active,browserBackground,browserBase,browserAccent);
+            b.AccessibleName=tip;chromeTips.SetToolTip(b,tip);b.Click+=(o,e)=>action();bar.Controls.Add(b);return b;
         };
-        add("MAGI",Dashboard);
-        add("RESONANCE",Resonance);
-        add("COMMS",()=>OpenSite("Discord"));
-        add("SUNNY AI",()=>OpenSite("Chat"));
-        add("NEXUS",()=>OpenSite("Nexus"));
-        if(key!="Music"){add("◀◀",()=>MediaKey(177));add("▶ / Ⅱ",()=>MediaKey(179));add("▶▶",()=>MediaKey(176));}
-        add("←",()=>{if(web.CanGoBack)web.GoBack();});
-        add("→",()=>{if(web.CanGoForward)web.GoForward();});
-        
-        add("↻",()=>{if(web.CoreWebView2!=null)web.Reload();});
-        if(key=="Chat")add("Native / EVA",()=>{chatEva=!chatEva;ApplyChatTheme();});
-        if(key=="Discord")add("Native / EVA",()=>{discordEva=!discordEva;ApplyDiscordTheme();});
-        if(key=="Music")add("Native / EVA",()=>{musicEva=!musicEva;ApplyMusicTheme();});
-        add("Fullscreen",ToggleFull);
-        if(key=="Nexus"){var input=new TextBox{Width=260,Text=url};bar.Controls.Add(input);add("Go",()=>{Uri dest;if(Uri.TryCreate(input.Text,UriKind.Absolute,out dest)&&dest.Scheme=="https"&&web.CoreWebView2!=null)web.CoreWebView2.Navigate(dest.AbsoluteUri);});}
-        add("×",()=>CloseSite(key));
-        var address=new Label{Text="Opening "+title+"…",AutoSize=true,ForeColor=browserAccent,Margin=new Padding(12,10,0,0),Font=new Font("Segoe UI",10)};
+        Action separator=()=>bar.Controls.Add(new Panel{Width=6,Height=1,Margin=new Padding(1,0,1,0),BackColor=browserBackground,TabStop=false});
+        add("Magi","Open dashboard",false,Dashboard);
+        add("Resonance","Open music player",key=="Music",Resonance);
+        add("Comms","Open Discord",key=="Discord",()=>OpenSite("Discord"));
+        add("Sunny AI","Open Sunny AI",key=="Chat",()=>OpenSite("Chat"));
+        add("Nexus","Open browser",key=="Nexus",()=>OpenSite("Nexus"));
+        separator();
+        if(key!="Music"){
+            add("◀◀","Previous track",false,()=>MediaKey(177));
+            add("▶ / Ⅱ","Play or pause",false,()=>MediaKey(179));
+            add("▶▶","Next track",false,()=>MediaKey(176));
+            separator();
+        }
+        add("←","Go back",false,()=>{if(web.CanGoBack)web.GoBack();});
+        add("→","Go forward",false,()=>{if(web.CanGoForward)web.GoForward();});
+        add("↻","Reload page",false,()=>{if(web.CoreWebView2!=null)web.Reload();});
+        separator();
+        ChromeButton theme=null;
+        if(key=="Chat")theme=add(chatEva?"EVA":"Native","Toggle app theme",chatEva,()=>{chatEva=!chatEva;theme.Text=chatEva?"EVA":"Native";theme.CurrentTab=chatEva;theme.Invalidate();ApplyChatTheme();});
+        if(key=="Discord")theme=add(discordEva?"EVA":"Native","Toggle app theme",discordEva,()=>{discordEva=!discordEva;theme.Text=discordEva?"EVA":"Native";theme.CurrentTab=discordEva;theme.Invalidate();ApplyDiscordTheme();});
+        if(key=="Music")theme=add(musicEva?"EVA":"Native","Toggle app theme",musicEva,()=>{musicEva=!musicEva;theme.Text=musicEva?"EVA":"Native";theme.CurrentTab=musicEva;theme.Invalidate();ApplyMusicTheme();});
+        add("⛶","Toggle full screen",false,ToggleFull);
+        if(key=="Nexus"){var input=new TextBox{Width=240,Text=url,BackColor=browserBase,ForeColor=Color.FromArgb(226,232,242),BorderStyle=BorderStyle.FixedSingle,Margin=new Padding(3,9,3,3)};bar.Controls.Add(input);add("Go","Navigate to address",false,()=>{Uri dest;if(Uri.TryCreate(input.Text,UriKind.Absolute,out dest)&&dest.Scheme=="https"&&web.CoreWebView2!=null)web.CoreWebView2.Navigate(dest.AbsoluteUri);});}
+        add("×","Close this app",false,()=>CloseSite(key));
+        var address=new Label{Text="Opening "+title+"…",AutoSize=true,ForeColor=Color.FromArgb(226,232,242),Margin=new Padding(8,10,0,0),Font=new Font("Segoe UI",9)};
         if(key=="Nexus")bar.Controls.Add(address);
         var reveal=new Button{Text="Show controls",Dock=DockStyle.Bottom,Height=30,FlatStyle=FlatStyle.Flat,BackColor=browserBase,ForeColor=browserAccent,Visible=false};
         reveal.FlatAppearance.BorderSize=0;reveal.Click+=(o,e)=>bar.Show();bar.VisibleChanged+=(o,e)=>reveal.Visible=!bar.Visible&&pane.Visible;

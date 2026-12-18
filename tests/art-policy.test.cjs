@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {createLookupGate,shouldLookup,newPlayerArt,playerArtKey,preferCover,albumCacheKey,previewCandidates,cachePut}=require('../web/art-policy.js');
+const {createLookupGate,shouldLookup,newPlayerArt,playerArtKey,preferCover,albumCacheKey,previewCandidates,cachePut,queueTrackKey,queueMatch}=require('../web/art-policy.js');
 test('same song polls share the active lookup',async()=>{
  const gate=createLookupGate();let begin=0,finish;
  const pending=new Promise(r=>{finish=r});
@@ -68,4 +68,31 @@ test('decoded cache respects both count and byte limit',()=>{
  assert.deepEqual([...cache.keys()],['c']);
  cachePut(cache,'large',{bytes:11},4,10);
  assert.equal(cache.size,0);
+});
+
+test('preloaded next cover is used only for the matching title, artist and image family',()=>{
+ const next={title:'Track',artist:'Artist',album:'Release',urls:['https://lh3.googleusercontent.com/cover=w60-h60']};
+ assert.ok(queueTrackKey(next));
+ assert.equal(queueMatch(next,{...next,urls:['https://lh3.googleusercontent.com/cover=s1600']}),true);
+ assert.equal(queueMatch(next,{...next,artist:'Other'}),false);
+ assert.equal(queueMatch(next,{...next,album:'Other release'}),false);
+ assert.equal(queueMatch(next,{...next,urls:['https://lh3.googleusercontent.com/different=s1600']}),false);
+});
+
+test('embedded queue reader identifies only the item after a selected song',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+ const cs=fs.readFileSync(path.join(__dirname,'../source/Sunny.cs'),'utf8');
+ const start=cs.indexOf('ExecuteScriptAsync(@"',cs.indexOf('async void ReadArt'))+'ExecuteScriptAsync(@"'.length;
+ const end=cs.indexOf(')()");',start);
+ assert.ok(end>start);
+ const script=cs.slice(start,end+3);
+ const byline={textContent:'Artist',querySelectorAll:()=>[]};
+ const item={hasAttribute:()=>false,getAttribute:()=>null,querySelector:selector=>selector==='img'?{src:'https://lh3.googleusercontent.com/cover=w60-h60'}:selector.includes('.song-title')?{textContent:'Next track'}:byline};
+ const selected={...item,hasAttribute:name=>name==='selected'};
+ const context={location:{origin:'https://music.youtube.com'},navigator:{mediaSession:{metadata:{title:'Current track',artist:'Artist',artwork:[]},playbackState:'playing'}},document:{querySelector:()=>null,querySelectorAll:()=>[selected,item]}};
+ const meta=vm.runInNewContext(script,context);
+ assert.equal(meta.next.title,'Next track');
+ assert.equal(meta.next.artist,'Artist');
+ context.document.querySelectorAll=()=>[item,item];
+ assert.equal(vm.runInNewContext(script,context).next,null);
 });

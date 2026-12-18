@@ -27,8 +27,36 @@ let rawArt='',customURL='',artVersion=0,lastArtRetry=0
 function artNorm(s){return String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')}
 function albumKey(t){return 'album/'+JSON.stringify([t.artist,t.album||t.title])}
 let shown='',shownIdentity='',pendingClear,featuredImage
-const coverMemory=new Map()
+const coverMemory=new Map(),nextMemory=new Map()
+let nextGeneration=0,nextSignature='',fastPollUntil=0,lastEmbeddedPoll=0
 const lookupGate=SunnyArtPolicy.createLookupGate();
+function prepareNext(meta){
+ const next=meta?.next,key=SunnyArtPolicy.queueTrackKey(next);
+ if(!meta?.playing||!key||key===SunnyArtPolicy.queueTrackKey(meta)||!SunnyArtPolicy.playerArtKey(next.urls))return;
+ const signature=key+'|'+SunnyArtPolicy.playerArtKey(next.urls);
+ if(signature===nextSignature)return;
+ nextSignature=signature;
+ const generation=++nextGeneration;
+ setTimeout(async()=>{
+  if(generation!==nextGeneration||!$('listen').checked||!track?.playing||track.id!=='embedded')return;
+  // Only the next visible queue entry; two image requests, no persistent cache.
+  const urls=SunnyArtPolicy.previewCandidates(next.urls).slice(0,2);
+  await Promise.allSettled(urls.map(async url=>{
+   const probe=new Image();probe.referrerPolicy='no-referrer';probe.src=url;
+   try{await Promise.race([probe.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),3000))])}catch{return}
+   if(generation!==nextGeneration)return;
+   const quality=Math.min(probe.naturalWidth,probe.naturalHeight);
+   if(!quality||Math.max(probe.naturalWidth,probe.naturalHeight)>2000)return;
+   const old=nextMemory.get(key);
+   if(!old||quality>Math.min(old.probe.naturalWidth,old.probe.naturalHeight)){
+    SunnyArtPolicy.cachePut(nextMemory,key,{next,url,probe,bytes:4*probe.naturalWidth*probe.naturalHeight+2*url.length},2,24*1024*1024);
+   }
+  }));
+ },250)
+}
+function clearNext(){
+ nextGeneration++;nextSignature='';nextMemory.clear();
+}
 clearGeneratedArt(['hd-v3/']).catch(()=>{});
 function applyCover(url,img){
  clearTimeout(pendingClear)
@@ -112,6 +140,11 @@ async function refreshCoverOnce(playerChanged=false){
   bestQuality=Math.min(warm.probe.naturalWidth,warm.probe.naturalHeight);bestCover=warm.url
   bestKind='catalog';bestSource=origin='Recent verified cover';applyCover(warm.url,warm.probe);report()
  }
+ const queued=nextMemory.get(SunnyArtPolicy.queueTrackKey(t));
+ if(queued&&SunnyArtPolicy.queueMatch(queued.next,t)&&SunnyArtPolicy.preferCover(Math.min(queued.probe.naturalWidth,queued.probe.naturalHeight),'player',bestQuality,bestKind)){
+  bestQuality=Math.min(queued.probe.naturalWidth,queued.probe.naturalHeight);bestCover=queued.url;
+  bestKind='player';bestSource=origin='Preloaded player cover';applyCover(queued.url,queued.probe);report();
+ }
  const thumb=playerChanged&&SunnyArtPolicy.playerArtKey(t.urls)?Promise.resolve():consider(rawArt,'Windows','windows')
  report()
  if(version!==artVersion||(bestKind==='catalog'&&bestQuality>=720))return
@@ -191,7 +224,10 @@ let embeddedEpoch=0,checking=false
 // Poll only embedded metadata between slower Windows session scans.
 setInterval(async()=>{
  if(checking||(document.hidden&&!window.phoneLinked)||!$('listen').checked||!['auto','embedded'].includes(source)||!window.musicStarted)return
- checking=true
+ const now=performance.now()
+ const fast=now<fastPollUntil||(!$('Media').hidden&&track?.playing)
+ if(now-lastEmbeddedPoll<(fast?175:450))return
+ lastEmbeddedPoll=now;checking=true
  const current=serial
  try{
   const m=await api('ytart')
@@ -201,14 +237,15 @@ setInterval(async()=>{
     track={...track,urls:m.urls};
     if(!customURL&&bestKind!=='catalog')refreshCover(true,true)
    }
-   return
+   prepareNext(m);return
   }
   embeddedEpoch++
   const sources=Array.from($('sources').options).slice(1).filter(o=>o.value!=='embedded').map(o=>({id:o.value,name:o.text.replace(/ +• Playing$/,'')}))
   sources.unshift({id:'embedded',name:'YouTube Music · SUNNY',playing:m.playing})
   drawMusic({sources,track:{...m,id:'embedded',name:'YouTube Music',seek:m.length>0}})
+  prepareNext(m)
  }catch{}finally{checking=false}
-},450)
+},175)
 async function refreshMusic(){
  clearTimeout(playingTimer)
  if(!$('listen').checked){drawMusic({});return}
@@ -229,13 +266,14 @@ async function refreshMusic(){
     delete data.error
    }
   }
-  if(request===serial&&epoch===embeddedEpoch)drawMusic(data,data.error)
+  if(request===serial&&epoch===embeddedEpoch){drawMusic(data,data.error);if(data.track?.id==='embedded')prepareNext(meta)}
  }
  catch(e){if(request===serial)drawMusic({},'Media session unavailable. '+e.message+' • Windows media buttons are still available.')}
  finally{reading=false;playingTimer=setTimeout(refreshMusic,request!==serial?50:track?.playing?2200:3800)}
 }
 async function control(key,ratio=0){
  if(['mute','down','up'].includes(key)){command('media',{key});return}
+ if(['next','prev'].includes(key))fastPollUntil=performance.now()+1800
  try{
   if(track?.id==='embedded')await api('transport',{action:key,ratio})
   else if(track)await api('music',{source:track.id,cmd:key,ratio})
@@ -243,13 +281,13 @@ async function control(key,ratio=0){
  }catch(e){toast(e.message)}
  serial++;clearTimeout(playingTimer);playingTimer=setTimeout(refreshMusic,275)
 }
-$('sources').onchange=()=>{source=$('sources').value;serial++;refreshMusic()}
+$('sources').onchange=()=>{source=$('sources').value;clearNext();serial++;refreshMusic()}
 $('seek').oninput=()=>{dragging=true;progress()}
 $('seek').onchange=()=>{dragging=false;const ratio=$('seek').value/1000;if(track){track.position=track.length*ratio;stamp=performance.now();control('seek',ratio)}}
 $('yt').onclick=$('musicHome').onclick=()=>command('ytmusic',siteTheme())
 $('refreshMusic').onclick=()=>{serial++;artKey='';lastArtRetry=-Infinity;if(track)refreshCover(true);refreshMusic()}
 $('listen').checked=read('listen',true)
-$('listen').onchange=()=>{save('listen',$('listen').checked);serial++;source='auto';refreshMusic()}
+$('listen').onchange=()=>{save('listen',$('listen').checked);clearNext();serial++;source='auto';refreshMusic()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMusic()})
 setInterval(()=>{if(!document.hidden&&track?.playing)progress()},500)
 refreshMusic()

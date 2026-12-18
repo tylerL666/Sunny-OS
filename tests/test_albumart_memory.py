@@ -34,7 +34,7 @@ class MemoryArtworkTest(unittest.TestCase):
         with patch.object(a,'search',return_value=[row]) as search:
             rows,_=a.choices('Twista','Slow Jamz','Kamikaze',False,999999999,{'names':[],'mb':False})
             self.assertEqual(rows[0]['via'],'album')
-            self.assertEqual([call.args[2] for call in search.call_args_list],['song','album'])
+            self.assertEqual([call.args[2] for call in search.call_args_list],['song','song','album'])
     def test_download_checks_encoded_resolution_not_requested_size(self):
         def jpeg(size):
             return b'\xff\xd8\xff\xc0\x00\x11\x08'+size.to_bytes(2,'big')*2+b'\x03\x01\x11\x00\x02\x11\x00\x03\x11\x00'
@@ -45,6 +45,14 @@ class MemoryArtworkTest(unittest.TestCase):
             row={'url':'https://a.mzstatic.com/image/100x100bb.jpg'}
             self.assertEqual(a.download(row,999999999),high)
             self.assertEqual(fetch.call_count,2)
+    def test_stylized_artist_title_only_fallback_still_verifies_artist(self):
+        row={'artist':'$uicideboy$','album':'Grey Sheep II','title':'A Girl Named Drool and a Pack of Kools','url':'https://a.mzstatic.com/image'}
+        wrong=dict(row,artist='Another artist',url='https://a.mzstatic.com/wrong')
+        def search(who,term,entity,deadline):
+            return [wrong,row] if who=='' and entity=='song' else []
+        with patch.object(a,'search',side_effect=search):
+            rows,_=a.choices('$uicideboy$',row['title'],row['album'],False,999999999,{'names':[],'mb':False})
+        self.assertEqual([r['artist'] for r in rows],['$uicideboy$'])
     def test_same_album_requests_share_lookup(self):
         data={'artist':'Artist','album':'Release','title':'Song'}
         row={'artist':'Artist','album':'Release','url':'https://a.mzstatic.com/image','via':'song'}

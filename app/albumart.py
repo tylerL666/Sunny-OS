@@ -72,6 +72,11 @@ def options():
 def aliases(s,settings):
     original=artist(s)
     names=[original]
+    # Catalog search engines can struggle with currency-symbol stylization,
+    # even when their returned artist name matches it exactly.
+    if '$' in original:
+        plain=original.replace('$','s')
+        if plain!=original:names.insert(0,plain)
     for source,target in settings['names']+[('Lady Antebellum','Lady A')]:
         if key(source)==key(original):names.insert(0,target)
         if key(target)==key(original):names.append(source)
@@ -149,10 +154,13 @@ def choices(who,track,release,manual,deadline,settings):
                     continue
                 if entity=='album' and not album(release):continue
             seen.add(row['url']);results.append(dict(row,via=entity))
-    for name in list(dict.fromkeys(names))[:2]:
-        # Match title and artist, then corroborate the release. An exact
-        # album/artist lookup is the fallback when track credits differ.
+    for index,name in enumerate(list(dict.fromkeys(names))[:2]):
+        # Match title and artist, then check the release. If the first
+        # artist-token search fails, try the title alone before spending
+        # time on more aliases. Matching still requires the known artist.
         if not manual or track:gather(name,track,'song')
+        if index==0 and not results and not manual and title(track) and time.monotonic()<deadline-1:
+            gather('',track,'song')
         if not results and (manual or album(release)):gather(name,release,'album')
         if results:break
     if settings['mb'] and (not results or manual):

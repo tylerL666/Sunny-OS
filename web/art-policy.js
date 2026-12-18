@@ -58,7 +58,28 @@
    const bytes=()=>[...cache.values()].reduce((total,item)=>total+item.bytes,0);
    while(cache.size>limit||bytes()>byteLimit)cache.delete(cache.keys().next().value);
  }
- const api={createLookupGate,shouldLookup,playerArtKey,newPlayerArt,preferCover,albumCacheKey,previewCandidates,cachePut};
+ function queueTrackKey(t){
+   const clean=value=>String(value||'').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
+   const artist=clean(t?.artist),title=clean(t?.title);
+   return artist&&title?JSON.stringify([artist,title]):'';
+ }
+ function imageFamily(url){
+   try{
+     const u=new URL(url);
+     if(!previewCandidates([url]).length)return '';
+     if(u.hostname.startsWith('lh'))return u.pathname.replace(/=(?:w\d+|s\d+)[^/]*$/,'');
+     return u.pathname.replace(/\/[^/]+\.(jpg|webp)$/,'');
+   }catch{return ''}
+ }
+ function queueMatch(queued,now){
+   if(!queueTrackKey(now)||queueTrackKey(queued)!==queueTrackKey(now))return false;
+   if(queued.album&&now.album&&albumCacheKey(queued)!==albumCacheKey(now))return false;
+   const queuedImages=(queued.urls||[]).map(imageFamily).filter(Boolean);
+   const nowImages=(now.urls||[]).map(imageFamily).filter(Boolean);
+   // Don't substitute another version of an identically named song.
+   return queuedImages.length>0&&(!nowImages.length||nowImages.some(u=>queuedImages.includes(u)));
+ }
+ const api={createLookupGate,shouldLookup,playerArtKey,newPlayerArt,preferCover,albumCacheKey,previewCandidates,cachePut,queueTrackKey,queueMatch};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else root.SunnyArtPolicy=api;
 })(globalThis);

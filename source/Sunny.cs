@@ -124,8 +124,24 @@ partial class Sunny : Form {
 const title=m?.title||bar?.querySelector('.title')?.textContent?.trim();
 if(!title)return null;
 const links=[...Array.from(m?.artwork||[]).sort((a,b)=>parseInt(b.sizes)-parseInt(a.sizes)).map(x=>x.src),bar?.querySelector('img.image, #song-image img, img')?.src,document.querySelector('ytmusic-player #song-image img')?.src];
-return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duration:0,rate:v?.playbackRate||1,title,artist:m?.artist||bar?.querySelector('.byline a')?.textContent?.trim()||'',album:m?.album||'',playing:v?!v.paused:navigator.mediaSession.playbackState==='playing',urls:[...new Set(links.filter(x=>x&&x.startsWith('https://')&&x.length<1500))].slice(0,4)}})()");
-                if(!closed&&raw.Length<8192&&raw.StartsWith("{")){Send(id,json.DeserializeObject(raw));return;}
+let next=null;
+try{
+ const queue=Array.from(document.querySelectorAll('ytmusic-player-queue-item'));
+ const active=queue.findIndex(e=>e.hasAttribute('selected')||e.getAttribute('aria-selected')==='true'||e.selected===true);
+ const item=active>=0?queue[active+1]:null;
+ if(item){
+  const titleNext=(item.querySelector('.song-title, .title')?.textContent||'').trim();
+  const byline=item.querySelector('.byline, .subtitle');
+  const links=Array.from(byline?.querySelectorAll('a')||[]);
+  const albumLink=links.find(a=>a.href.includes('/browse/MPRE'));
+  const artistNext=(links.filter(a=>a!==albumLink).map(a=>a.textContent.trim()).filter(Boolean).join(', ')||byline?.textContent?.split(' • ')[0]?.trim()||'');
+  const image=item.querySelector('img');
+  const url=image?.currentSrc||image?.src||'';
+  if(titleNext&&artistNext&&url.startsWith('https://')&&url.length<1500)next={title:titleNext.slice(0,180),artist:artistNext.slice(0,180),album:albumLink?.textContent?.trim()?.slice(0,180)||'',urls:[url]};
+ }
+}catch{}
+return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duration:0,rate:v?.playbackRate||1,title,artist:m?.artist||bar?.querySelector('.byline a')?.textContent?.trim()||'',album:m?.album||'',playing:v?!v.paused:navigator.mediaSession.playbackState==='playing',urls:[...new Set(links.filter(x=>x&&x.startsWith('https://')&&x.length<1500))].slice(0,4),next}})()");
+                if(!closed&&raw.Length<16384&&raw.StartsWith("{")){Send(id,json.DeserializeObject(raw));return;}
             }
         }catch{}
         if(!closed)Send(id,new{});

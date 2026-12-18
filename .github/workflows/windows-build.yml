@@ -1,0 +1,37 @@
+name: Windows build
+on:
+  push:
+    branches:
+      - main
+      - fix/restore-source-layout
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Compile with SunnyOS launcher
+        shell: powershell
+        run: |
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File '.\Launch SunnyOS.ps1' -BuildOnly
+          $buildExit = $LASTEXITCODE
+          if (Test-Path -LiteralPath '.\Sunny-build.log') {
+            Get-Content -LiteralPath '.\Sunny-build.log'
+          }
+          if ($buildExit -ne 0) {
+            throw "SunnyOS compilation failed (exit $buildExit)."
+          }
+          if (!(Test-Path -LiteralPath '.\Sunny-Browser.exe' -PathType Leaf)) {
+            throw 'Compiler did not produce Sunny-Browser.exe.'
+          }
+          Write-Host 'SunnyOS Windows compilation passed.'

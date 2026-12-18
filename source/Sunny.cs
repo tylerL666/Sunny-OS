@@ -1,0 +1,453 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Diagnostics;
+using System.Text;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using System.Web.Script.Serialization;
+using System.Runtime.InteropServices;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+[assembly: AssemblyTitle("Sunny OS • MAGI")]
+[assembly: AssemblyVersion("5.9.0.0")]
+partial class Sunny : Form {
+    const string home="https://sunny.local/index.html";
+    static string folder=AppDomain.CurrentDomain.BaseDirectory;
+    static string state=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SunnyOS","Rei");
+    static string preference=Path.Combine(state,"display.txt");
+    static string shortcut=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup),"Sunny OS - Rei Edition.lnk");
+    WebView2 view=new WebView2();
+    JavaScriptSerializer json=new JavaScriptSerializer(){MaxJsonLength=8000000};
+    Process worker;
+    Dictionary<string,string> games=new Dictionary<string,string>();
+    string choice="secondary";
+    bool full=false,closed=false;
+    Rectangle saved;
+    FormWindowState savedState;
+    [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr value);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr win,int cmd);
+    static Mutex single;
+    [STAThread] static void Main(string[] args) {
+        try {
+            bool first;
+            single=new Mutex(true,@"Local\SunnyOSReiDesktop2",out first);
+            if(!first){
+                foreach(var p in Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName))
+                    if(p.MainWindowTitle=="Sunny OS • MAGI"){ShowWindow(p.MainWindowHandle,9);SetForegroundWindow(p.MainWindowHandle);break;}
+                return;
+            }
+            SetProcessDpiAwarenessContext(new IntPtr(-4));
+            if(args.Contains("--login"))for(int n=0;n<12&&Screen.AllScreens.Length<2;n++)Thread.Sleep(1000);
+            Application.EnableVisualStyles();
+            Directory.CreateDirectory(state);
+            Application.Run(new Sunny());
+            GC.KeepAlive(single);
+        }catch(Exception ex){MessageBox.Show(ex.Message,"Sunny OS");}
+    }
+    Screen Target(){
+        var list=Screen.AllScreens;
+        return list.FirstOrDefault(s=>s.DeviceName==choice)??(choice=="primary"?Screen.PrimaryScreen:list.FirstOrDefault(s=>!s.Primary))??Screen.PrimaryScreen;
+    }
+    void PositionWindow(){
+        var s=Target();
+        if(full){Bounds=s.Bounds;return;}
+        WindowState=FormWindowState.Normal;
+        var r=s.WorkingArea;int w=Math.Min(r.Width,1350),h=Math.Min(r.Height,910);
+        Bounds=new Rectangle(r.X+(r.Width-w)/2,r.Y+(r.Height-h)/2,w,h);
+        WindowState=FormWindowState.Maximized;
+    }
+    void ToggleFull(){
+        if(!full){
+            savedState=WindowState;saved=RestoreBounds;
+            var rect=Screen.FromControl(this).Bounds;
+            WindowState=FormWindowState.Normal;
+            FormBorderStyle=FormBorderStyle.None;
+            Bounds=rect;
+        }else{
+            FormBorderStyle=FormBorderStyle.Sizable;
+            if(saved.Width>0)Bounds=saved;
+            WindowState=savedState;
+        }
+        full=!full;
+    }
+    Sunny(){
+        VoiceInit();
+        Text="Sunny OS • MAGI";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        BackColor=Color.FromArgb(8,17,29);StartPosition=FormStartPosition.Manual;MinimumSize=new Size(380,440);
+        if(File.Exists(preference))choice=File.ReadAllText(preference).Trim();
+        var r=Target().WorkingArea;Bounds=new Rectangle(r.X+20,r.Y+20,860,600);
+        view.DefaultBackgroundColor=BackColor;view.Dock=DockStyle.Fill;Controls.Add(view);
+        Shown+=async (a,b)=>{
+            try{
+                PositionWindow();
+                var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(state,"Profile"));
+                await view.EnsureCoreWebView2Async(env);
+                var core=view.CoreWebView2;
+                core.Settings.AreDevToolsEnabled=false;
+                core.Settings.AreDefaultContextMenusEnabled=false;
+                core.Settings.AreBrowserAcceleratorKeysEnabled=false;
+                core.Settings.IsStatusBarEnabled=false;
+                core.Settings.IsZoomControlEnabled=false;
+                core.Settings.AreHostObjectsAllowed=false;
+                core.SetVirtualHostNameToFolderMapping("sunny.local",Path.Combine(folder,"web"),CoreWebView2HostResourceAccessKind.Deny);
+                core.NavigationStarting+=(sender,e)=>{if(e.Uri!=home)e.Cancel=true;};
+                core.NewWindowRequested+=(sender,e)=>e.Handled=true;
+                core.WebMessageReceived+=Receive;
+                StartWorker();
+                core.Navigate(home);
+            }catch(Exception ex){
+                MessageBox.Show("Extract the entire folder and check the Microsoft Edge WebView2 Runtime.\n\n"+ex.Message,"Sunny OS");Close();
+            }
+        };
+        FormClosed+=(a,b)=>{closed=true;DetachMirror();StopVoice();voiceLimit.Dispose();ReleaseOutput();try{if(worker!=null&&!worker.HasExited){worker.StandardInput.Close();if(!worker.WaitForExit(600))worker.Kill();}}catch{}};
+    }
+    Dictionary<string,Panel> panes=new Dictionary<string,Panel>();
+    Dictionary<string,WebView2> players=new Dictionary<string,WebView2>();
+    const string chatHome="https://chatgpt.com/", musicHome="https://music.youtube.com/";
+    void External(string target){Process.Start(new ProcessStartInfo(target){UseShellExecute=true});}
+    void CloseSite(string key){
+        if(!panes.ContainsKey(key))return;
+        if(key=="Music"&&voiceMode!="off"){StopVoice();VoiceStatus("Music closed · microphone off");}
+        panes[key].Dispose();panes.Remove(key);players.Remove(key);browserBars.Remove(key);Dashboard();
+    }
+    async void ReadArt(int id){
+        try{
+            WebView2 music;
+            if(players.TryGetValue("Music",out music)&&music.CoreWebView2!=null&&new Uri(music.CoreWebView2.Source).GetLeftPart(UriPartial.Authority)=="https://music.youtube.com"){
+                string raw=await music.CoreWebView2.ExecuteScriptAsync(@"(()=>{if(location.origin!=='https://music.youtube.com')return null;const m=navigator.mediaSession?.metadata,bar=document.querySelector('ytmusic-player-bar'),v=document.querySelector('video,audio');
+const title=m?.title||bar?.querySelector('.title')?.textContent?.trim();
+if(!title)return null;
+const links=[...Array.from(m?.artwork||[]).sort((a,b)=>parseInt(b.sizes)-parseInt(a.sizes)).map(x=>x.src),bar?.querySelector('img.image, #song-image img, img')?.src,document.querySelector('ytmusic-player #song-image img')?.src];
+return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duration:0,rate:v?.playbackRate||1,title,artist:m?.artist||bar?.querySelector('.byline a')?.textContent?.trim()||'',album:m?.album||'',playing:v?!v.paused:navigator.mediaSession.playbackState==='playing',urls:[...new Set(links.filter(x=>x&&x.startsWith('https://')&&x.length<1500))].slice(0,4)}})()");
+                if(!closed&&raw.Length<8192&&raw.StartsWith("{")){Send(id,json.DeserializeObject(raw));return;}
+            }
+        }catch{}
+        if(!closed)Send(id,new{});
+    }
+    Color browserBase=Color.FromArgb(15,31,49), browserAccent=Color.LightBlue;
+    bool chatEva=true;
+    Color browserBackground=Color.FromArgb(8,14,23);
+    Dictionary<string,FlowLayoutPanel> browserBars=new Dictionary<string,FlowLayoutPanel>();
+    async void ApplyChatTheme(){
+        try{
+            WebView2 w; if(!players.TryGetValue("Chat",out w)||w.CoreWebView2==null)return;
+            var core=w.CoreWebView2; Uri u;
+            if(!Uri.TryCreate(core.Source,UriKind.Absolute,out u)||u.Scheme!="https"||u.Host!="chatgpt.com")return;
+            string css=chatEva ? "html:root,html.dark,html.light,body{color-scheme:dark;--main-surface-primary:"+ColorTranslator.ToHtml(browserBackground)+";--main-surface-secondary:"+ColorTranslator.ToHtml(browserBase)+";--main-surface-tertiary:"+ColorTranslator.ToHtml(browserBase)+";--sidebar-surface-primary:"+ColorTranslator.ToHtml(browserBase)+";--sidebar-surface-secondary:"+ColorTranslator.ToHtml(browserBase)+";--text-primary:#f0f4fa;--text-secondary:#c2cbd8;--text-tertiary:#aab6c6;--border-light:rgba(255,255,255,.15);--border-medium:rgba(255,255,255,.24);--theme-accent:"+ColorTranslator.ToHtml(browserAccent)+";} body{background:var(--main-surface-primary)!important;color:var(--text-primary);} main{background:radial-gradient(ellipse at 80% 0%,var(--main-surface-secondary),var(--main-surface-primary) 75%)!important;} #stage-slideover-sidebar{background:var(--sidebar-surface-primary)!important;} #stage-slideover-sidebar,nav[aria-label]{border-color:var(--border-light);} #prompt-textarea{caret-color:var(--theme-accent);} form:has(#prompt-textarea){border-radius:26px;} ::selection{background:var(--theme-accent);color:#10141a;} :focus-visible{outline-color:var(--theme-accent)!important;} *{scrollbar-color:var(--theme-accent) transparent;}" : "";
+            await core.ExecuteScriptAsync("(()=>{if(location.origin!=='https://chatgpt.com')return;let s=document.getElementById('sunny-eva-style');if(s)s.remove();const css="+json.Serialize(css)+";if(!css)return;s=document.createElement('style');s.id='sunny-eva-style';s.textContent=css;document.head.appendChild(s);})()");
+        }catch{}
+    }
+    void BrowserTheme(Dictionary<string,object> d){
+        try { browserBase=ColorTranslator.FromHtml((string)d["surface"]); browserAccent=ColorTranslator.FromHtml((string)d["ice"]); } catch {}
+        try { browserBackground=ColorTranslator.FromHtml((string)d["base"]); } catch {}
+        foreach(var bar in browserBars.Values){if(bar.IsDisposed)continue;bar.BackColor=browserBackground;foreach(Control c in bar.Controls){c.ForeColor=browserAccent;if(c is Button){c.BackColor=browserBase;((Button)c).FlatAppearance.MouseOverBackColor=ControlPaint.Light(browserBase,0.18f);}}}
+        ApplyChatTheme();ApplyDiscordTheme();ApplyMusicTheme();
+    }
+    bool discordEva=true;
+    async void ApplyDiscordTheme(){
+        try { WebView2 w; if(!players.TryGetValue("Discord",out w)||w.CoreWebView2==null)return;
+        var core=w.CoreWebView2; Uri u; if(!Uri.TryCreate(core.Source,UriKind.Absolute,out u)||u.Host!="discord.com"||u.Scheme!="https")return;
+        string css=discordEva?"html body{--background-primary:"+ColorTranslator.ToHtml(browserBackground)+";--background-secondary:"+ColorTranslator.ToHtml(browserBase)+";--background-tertiary:"+ColorTranslator.ToHtml(browserBackground)+";--background-base-low:"+ColorTranslator.ToHtml(browserBase)+";--background-base-lower:"+ColorTranslator.ToHtml(browserBackground)+";--brand-500:"+ColorTranslator.ToHtml(browserAccent)+";--text-brand:"+ColorTranslator.ToHtml(browserAccent)+";}" : "";
+        await core.ExecuteScriptAsync("(()=>{if(location.origin!=='https://discord.com')return;let s=document.getElementById('sunny-discord-style');if(s)s.remove();const css="+json.Serialize(css)+";if(css){s=document.createElement('style');s.id='sunny-discord-style';s.textContent=css;document.head.appendChild(s);}})()");
+        }catch{}
+    }
+    bool musicEva=true;
+    async void ApplyMusicTheme(){
+        try{WebView2 w;if(!players.TryGetValue("Music",out w)||w.CoreWebView2==null)return;
+        var core=w.CoreWebView2;Uri u;if(!Uri.TryCreate(core.Source,UriKind.Absolute,out u)||u.GetLeftPart(UriPartial.Authority)!="https://music.youtube.com")return;
+        string css=musicEva?"html,body,ytmusic-app{--ytmusic-background:"+ColorTranslator.ToHtml(browserBackground)+";--ytmusic-nav-bar:"+ColorTranslator.ToHtml(browserBase)+";--ytmusic-player-bar:"+ColorTranslator.ToHtml(browserBase)+";--ytmusic-color-white:#f0f4fa;} ytmusic-app-layout{background:"+ColorTranslator.ToHtml(browserBackground)+"!important;} ytmusic-player-bar,ytmusic-nav-bar{background:"+ColorTranslator.ToHtml(browserBase)+"!important;} ::selection{background:"+ColorTranslator.ToHtml(browserAccent)+";color:#111;}" : "";
+        await core.ExecuteScriptAsync("(()=>{if(location.origin!=='https://music.youtube.com')return;let s=document.getElementById('sunny-music-style');if(s)s.remove();const css="+json.Serialize(css)+";if(css){s=document.createElement('style');s.id='sunny-music-style';s.textContent=css;document.head.appendChild(s);}})()");
+        }catch{}
+    }
+    [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
+    void MediaKey(byte key){keybd_event(key,0,1,UIntPtr.Zero);keybd_event(key,0,3,UIntPtr.Zero);}
+    void Dashboard(){foreach(var p in panes.Values)p.Hide();view.BringToFront();view.Focus();if(!closed)view.CoreWebView2.ExecuteScriptAsync("if(!document.getElementById('Media').hidden||!document.getElementById('Comms').hidden)show('Overview')");}
+    void Resonance(){Dashboard();view.CoreWebView2.ExecuteScriptAsync("show('Media')");}
+    void MusicLayout(Dictionary<string,object> d){
+        Panel panel;
+        bool exists=panes.TryGetValue("Music",out panel);
+        if(!(bool)d["visible"]){if(exists)panel.Hide();return;}
+        if(panes.Any(pair=>pair.Key!="Music"&&pair.Value.Visible))return;
+        Func<string,int,int> pixel=(field,size)=>(int)Math.Round(Math.Min(1,Math.Max(0,Convert.ToDouble(d[field])))*size);
+        Rectangle bounds=Rectangle.FromLTRB(pixel("left",view.ClientSize.Width),pixel("top",view.ClientSize.Height),pixel("right",view.ClientSize.Width),pixel("bottom",view.ClientSize.Height));
+        if(bounds.Width<50||bounds.Height<50){if(exists)panel.Hide();return;}
+        if(!exists){OpenSite("Music");panel=panes["Music"];}
+        panel.Bounds=bounds;
+        if(!panel.Visible){panel.Show();panel.BringToFront();}
+    }
+    async void Transport(int id,Dictionary<string,object> d){
+        try{
+            var core=players["Music"].CoreWebView2;
+            string action=(string)d["action"];
+            double ratio=Math.Max(0,Math.Min(1,Convert.ToDouble(d["ratio"])));
+            string script=@"(()=>{if(location.origin!=='https://music.youtube.com')return false;
+            const v=document.querySelector('video,audio'),a="+json.Serialize(action)+@";
+            if(!v)return false;
+            if(a==='pause'){v.pause();return true}
+            if(a==='resume'){v.play().catch(()=>{});return true}
+            if(a==='silence'||a==='sound'){v.muted=a==='silence';return true}
+            if(a==='restart'){v.currentTime=0;return true}
+            if(a==='play'){if(v.paused)v.play();else v.pause();return true}
+            if(a==='seek'&&Number.isFinite(v.duration)){v.currentTime=v.duration*"+json.Serialize(ratio)+@";return true}
+            const el=document.querySelector(a==='prev'?'ytmusic-player-bar .previous-button':'ytmusic-player-bar .next-button');
+            if(!el)return false;el.click();return true})()";
+            if(action!="pause"&&action!="resume"&&action!="silence"&&action!="sound"&&action!="restart"&&action!="play"&&action!="seek"&&action!="prev"&&action!="next")throw new Exception();
+            string result=await core.ExecuteScriptAsync(script);
+            if(!closed)Send(id,result=="true"?(object)new{ok=true}:new{error="Use the YouTube Music controls for this track."});
+        }catch{if(!closed)Send(id,new{error="YouTube Music controls unavailable."});}
+    }
+    void MusicAction(string action){
+        WebView2 w;
+        if(!players.TryGetValue("Music",out w)||w.CoreWebView2==null)throw new Exception("Open YouTube Music first.");
+        switch(action){
+            case "back":if(w.CanGoBack)w.GoBack();break;
+            case "forward":if(w.CanGoForward)w.GoForward();break;
+            case "reload":w.Reload();break;
+            case "theme":musicEva=!musicEva;ApplyMusicTheme();break;
+            case "close":CloseSite("Music");break;
+        }
+    }
+    async void OpenSite(string key){
+        if(key!="Music")DetachMirror();
+        string url=key=="Wallpaper"?"https://www.evangelion.jp/news/web_screen/":key=="Discord"?"https://discord.com/app":key=="Music"?musicHome:key=="Nexus"?"https://www.google.com/":chatHome,title=key=="Wallpaper"?"EVA ART":key=="Discord"?"COMMS / Discord":key=="Music"?"RESONANCE":key=="Nexus"?"NEXUS":"SUNNY AI";
+        foreach(var other in panes.Where(x=>x.Key!=key))other.Value.Hide();
+        if(panes.ContainsKey(key)){panes[key].Show();panes[key].BringToFront();players[key].Focus();return;}
+        var pane=panes[key]=new Panel{Dock=DockStyle.Fill,BackColor=BackColor};
+        var web=players[key]=new WebView2{Dock=DockStyle.Fill,DefaultBackgroundColor=BackColor};
+        var bar=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,BackColor=browserBackground,Padding=new Padding(12,6,12,6),WrapContents=true};
+        if(key!="Music")browserBars[key]=bar;
+        Action<string,Action> add=(buttonLabel,act)=>{
+            var b=new Button{AutoSize=true,FlatStyle=FlatStyle.Flat,BackColor=browserBase,ForeColor=browserAccent,Text=buttonLabel,Font=new Font("Segoe UI Semibold",10),Padding=new Padding(7,4,7,4)};
+            b.FlatAppearance.BorderSize=0;b.FlatAppearance.MouseOverBackColor=ControlPaint.Light(browserBase,0.18f);b.Margin=new Padding(3);b.Click+=(o,e)=>act();bar.Controls.Add(b);
+        };
+        add("MAGI",Dashboard);
+        add("RESONANCE",Resonance);
+        add("COMMS",()=>OpenSite("Discord"));
+        add("SUNNY AI",()=>OpenSite("Chat"));
+        add("NEXUS",()=>OpenSite("Nexus"));
+        if(key!="Music"){add("◀◀",()=>MediaKey(177));add("▶ / Ⅱ",()=>MediaKey(179));add("▶▶",()=>MediaKey(176));}
+        add("←",()=>{if(web.CanGoBack)web.GoBack();});
+        add("→",()=>{if(web.CanGoForward)web.GoForward();});
+        
+        add("↻",()=>{if(web.CoreWebView2!=null)web.Reload();});
+        if(key=="Chat")add("Native / EVA",()=>{chatEva=!chatEva;ApplyChatTheme();});
+        if(key=="Discord")add("Native / EVA",()=>{discordEva=!discordEva;ApplyDiscordTheme();});
+        if(key=="Music")add("Native / EVA",()=>{musicEva=!musicEva;ApplyMusicTheme();});
+        add("Fullscreen",ToggleFull);
+        if(key=="Nexus"){var input=new TextBox{Width=260,Text=url};bar.Controls.Add(input);add("Go",()=>{Uri dest;if(Uri.TryCreate(input.Text,UriKind.Absolute,out dest)&&dest.Scheme=="https"&&web.CoreWebView2!=null)web.CoreWebView2.Navigate(dest.AbsoluteUri);});}
+        add("×",()=>CloseSite(key));
+        var address=new Label{Text="Opening "+title+"…",AutoSize=true,ForeColor=browserAccent,Margin=new Padding(12,10,0,0),Font=new Font("Segoe UI",10)};
+        if(key=="Nexus")bar.Controls.Add(address);
+        var reveal=new Button{Text="Show controls",Dock=DockStyle.Bottom,Height=30,FlatStyle=FlatStyle.Flat,BackColor=browserBase,ForeColor=browserAccent,Visible=false};
+        reveal.FlatAppearance.BorderSize=0;reveal.Click+=(o,e)=>bar.Show();bar.VisibleChanged+=(o,e)=>reveal.Visible=!bar.Visible&&pane.Visible;
+        if(key=="Music"){pane.Visible=false;pane.Dock=DockStyle.None;bar.Visible=false;}
+        else pane.Controls.Add(reveal);
+        pane.Controls.Add(web);if(key!="Music")pane.Controls.Add(bar);else bar.Dispose();Controls.Add(pane);pane.BringToFront();
+        try{
+            var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(state,key+"Profile"));
+            if(pane.IsDisposed)return;
+            await web.EnsureCoreWebView2Async(env);
+            if(pane.IsDisposed)return;
+            var core=web.CoreWebView2;
+            core.Settings.AreHostObjectsAllowed=false;
+            core.Settings.IsWebMessageEnabled=false;
+            core.Settings.IsStatusBarEnabled=false;
+            core.Settings.IsPasswordAutosaveEnabled=false;
+            core.Settings.IsGeneralAutofillEnabled=false;
+            core.NavigationStarting+=(o,e)=>{
+                Uri u;
+                if(!Uri.TryCreate(e.Uri,UriKind.Absolute,out u)||u.Scheme!="https"){e.Cancel=true;return;}
+                address.Text="Loading "+u.IdnHost;
+            };
+            core.SourceChanged+=(o,e)=>{Uri u;if(Uri.TryCreate(core.Source,UriKind.Absolute,out u))address.Text=u.GetLeftPart(UriPartial.Authority);};
+            core.NavigationCompleted+=(o,e)=>{
+                if(!e.IsSuccess && e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled)address.Text="Could not load. Try Reload.";
+                else if(e.IsSuccess){address.Text=new Uri(core.Source).GetLeftPart(UriPartial.Authority);if(key=="Chat")ApplyChatTheme();if(key=="Discord")ApplyDiscordTheme();if(key=="Music")ApplyMusicTheme();}
+            };
+            core.NewWindowRequested+=(o,e)=>{
+                Uri u;
+                if(!e.IsUserInitiated||!Uri.TryCreate(e.Uri,UriKind.Absolute,out u)||u.Scheme!="https"){e.Handled=true;return;}
+                // Keep identity-provider popup flows in the same isolated web profile.
+                if(u.Host=="accounts.google.com"||u.Host=="login.microsoftonline.com"||u.Host=="login.live.com"||u.Host=="appleid.apple.com"||u.Host=="music.youtube.com"||u.Host=="chatgpt.com"||u.Host.EndsWith(".openai.com"))return;
+                e.Handled=true;
+                try{core.Navigate(u.AbsoluteUri);}catch{}
+            };
+            core.Navigate(url);
+        }catch(Exception ex){
+            if(!pane.IsDisposed){CloseSite(key);MessageBox.Show(title+" could not open. Check WebView2.\n"+ex.Message,"Sunny OS");}
+        }
+    }
+    void StartWorker(){
+        worker=new Process();
+        var info=new ProcessStartInfo(Path.Combine(folder,"runtime","python.exe"),"-B -u \""+Path.Combine(folder,"app","worker.py")+"\"");
+        info.WorkingDirectory=folder;info.CreateNoWindow=true;info.UseShellExecute=false;
+        info.RedirectStandardInput=true;info.RedirectStandardOutput=true;info.RedirectStandardError=true;
+        info.StandardOutputEncoding=Encoding.ASCII;
+        worker.StartInfo=info;
+        worker.OutputDataReceived+=(sender,e)=>{
+            string line=e.Data;
+            if(closed||String.IsNullOrEmpty(line)||!line.StartsWith("{"))return;
+            try{BeginInvoke((Action)(()=>{if(!closed)view.CoreWebView2.PostWebMessageAsJson(line);}));}catch{}
+        };
+        worker.ErrorDataReceived+=(sender,e)=>{};
+        worker.Start();worker.BeginOutputReadLine();worker.BeginErrorReadLine();
+    }
+    object Preferences(){
+        return new {login=File.Exists(shortcut),display=choice,monitors=Screen.AllScreens.Select(s=>new {id=s.DeviceName,name=s.DeviceName.Split('\\').Last()+"  ·  "+s.Bounds.Width+" × "+s.Bounds.Height+(s.Primary?"  ·  Primary":"")}).ToArray()};
+    }
+    void Login(bool on){
+        if(!on){if(File.Exists(shortcut))File.Delete(shortcut);return;}
+        var shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+        var link=shell.GetType().InvokeMember("CreateShortcut",BindingFlags.InvokeMethod,null,shell,new object[]{shortcut});
+        foreach(var item in new Dictionary<string,string>{{"TargetPath",Application.ExecutablePath},{"WorkingDirectory",folder},{"Arguments","--login"},{"Description","Launch Sunny OS on the selected display"}})
+            link.GetType().InvokeMember(item.Key,BindingFlags.SetProperty,null,link,new object[]{item.Value});
+        link.GetType().InvokeMember("Save",BindingFlags.InvokeMethod,null,link,null);
+        if(!File.Exists(shortcut))throw new IOException("Windows did not create the sign-in shortcut.");
+    }
+    // COM methods are declared in vtable order. Only the playback endpoint is queried.
+    [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IRenderEnumerator {
+        [PreserveSig] int EnumAudioEndpoints(int flow, uint mask, out IntPtr devices);
+        [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IRenderDevice device);
+    }
+    [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IRenderDevice {
+        [PreserveSig] int Activate(ref Guid iid, uint context, IntPtr args, [MarshalAs(UnmanagedType.IUnknown)] out object meter);
+    }
+    [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPeakReader {
+        [PreserveSig] int GetPeakValue(out float value);
+    }
+    IPeakReader peakReader;
+    DateTime checkOutput;
+    static void DropAudioObject(object o){
+        try{if(o!=null && Marshal.IsComObject(o))Marshal.ReleaseComObject(o);}catch{}
+    }
+    void ReleaseOutput(){DropAudioObject(peakReader);peakReader=null;}
+    float OutputPeak(){
+        try{
+            if(DateTime.UtcNow>=checkOutput){
+                ReleaseOutput();
+                checkOutput=DateTime.UtcNow.AddSeconds(6);
+                IRenderEnumerator devices=null;
+                IRenderDevice device=null;
+                try{
+                    devices=(IRenderEnumerator)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")));
+                    Marshal.ThrowExceptionForHR(devices.GetDefaultAudioEndpoint(0,1,out device));
+                    Guid iid=typeof(IPeakReader).GUID;
+                    object instance;
+                    Marshal.ThrowExceptionForHR(device.Activate(ref iid,23,IntPtr.Zero,out instance));
+                    peakReader=(IPeakReader)instance;
+                }finally{DropAudioObject(device);DropAudioObject(devices);}
+            }
+            if(peakReader==null)return -1;
+            float peak;
+            Marshal.ThrowExceptionForHR(peakReader.GetPeakValue(out peak));
+            return peak;
+        }catch{ReleaseOutput();checkOutput=DateTime.UtcNow.AddSeconds(3);return -1;}
+    }
+    void Send(int id,object result){view.CoreWebView2.PostWebMessageAsJson(json.Serialize(new{id,result}));}
+    void Receive(object sender,CoreWebView2WebMessageReceivedEventArgs e){
+        if(e.Source!=home)return;
+        int id=0;
+        try{
+            string raw=e.WebMessageAsJson;
+            if(raw.Length>65536)return;
+            var msg=json.Deserialize<Dictionary<string,object>>(raw);
+            id=Convert.ToInt32(msg["id"]);
+            var d=(Dictionary<string,object>)msg["data"];
+            var key=(string)msg["key"];
+            switch(key){
+            case "browsertheme":BrowserTheme(d);Send(id,new{ok=true});return;
+            case "voice":
+                string voiceAction=(string)d["action"];
+                if(voiceAction=="set"||voiceAction=="check")ReadVoicePhrases(d);
+                if(voiceAction=="set")VoiceMode((string)d["mode"],(string)d["letter"],d.ContainsKey("sensitive")&&(bool)d["sensitive"]);
+                else if(voiceAction=="check")MicCheck();
+                else if(voiceAction=="sound")External("ms-settings:sound");
+                else if(voiceAction=="privacy")External("ms-settings:privacy-microphone");
+                else if(voiceAction=="test")VoiceStart();
+                Send(id,new{voice=true,mode=voiceMode,status=voiceState,checking=voiceCheck});return;
+            case "outputpeak":Send(id,new{peak=OutputPeak()});return;
+            case "ytart":ReadArt(id);return;
+            case "transport":Transport(id,d);return;
+            case "musiclayout":MusicLayout(d);Send(id,new{ok=true});return;
+            case "musicaction":MusicAction((string)d["action"]);Send(id,new{ok=true});return;
+            case "ytmusic":BrowserTheme(d);Resonance();Send(id,new{ok=true});return;
+            case "chat":BrowserTheme(d);OpenSite("Chat");Send(id,new{ok=true});return;
+            case "discord":BrowserTheme(d);OpenSite("Discord");Send(id,new{ok=true});return;
+            case "wallpapers":BrowserTheme(d);OpenSite("Wallpaper");Send(id,new{ok=true});return;
+            case "nexus":BrowserTheme(d);OpenSite("Nexus");Send(id,new{ok=true});return;
+            case "browserchat":OpenSite("Chat");Send(id,new{ok=true});return;
+            case "preferences":Send(id,Preferences());return;
+            case "login":Login((bool)d["on"]);Send(id,Preferences());return;
+            case "display":
+                string target=(string)d["target"];
+                if(target!="primary"&&target!="secondary"&&!Screen.AllScreens.Any(s=>s.DeviceName==target))throw new Exception("Display disconnected.");
+                if(full)ToggleFull();
+                choice=target;File.WriteAllText(preference,choice);PositionWindow();Send(id,Preferences());return;
+            case "fullscreen":ToggleFull();Send(id,new{full});return;
+            case "escape":if(full)ToggleFull();Send(id,new{full});return;
+            case "youtube":Resonance();Send(id,new{ok=true});return;
+            case "add":
+                using(var dialog=new OpenFileDialog(){Filter="Game executable|*.exe",Title="Choose a trusted local game",CheckFileExists=true}){
+                    if(dialog.ShowDialog(this)!=DialogResult.OK){Send(id,new{});return;}
+                    string file=dialog.FileName;
+                    if(file.StartsWith(@"\\")||!file.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))throw new Exception("Choose a local game executable.");
+                    string token=Guid.NewGuid().ToString("N");games[token]=file;
+                    Send(id,new{id=token,title=Path.GetFileNameWithoutExtension(file),source="Local",path=file});return;
+                }
+            case "launch":
+                string entry=(string)d["id"];
+                if(games.ContainsKey(entry)){
+                    var path=games[entry];
+                    if(MessageBox.Show(this,"Launch this game?\n"+path,"Sunny OS",MessageBoxButtons.YesNo)==DialogResult.Yes)
+                        Process.Start(new ProcessStartInfo(path){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(path)});
+                    Send(id,new{ok=true});return;
+                }
+                break;
+            case "updatequit":Send(id,new{ok=true});BeginInvoke((Action)(()=>Close()));return;
+            case "updates":{
+                string op=(string)d["op"];
+                if(op=="local"||op=="connect"){
+                    bool local=op=="local";
+                    using(var pick=new OpenFileDialog{Filter=local?"SUNNY release|*.zip":"Publisher configuration|*.json",RestoreDirectory=true}){
+                        if(pick.ShowDialog(this)!=DialogResult.OK){Send(id,new{cancelled=true});return;}
+                        d["path"]=pick.FileName;
+                    }
+                    raw=json.Serialize(msg);
+                }
+                if(op=="online"||op=="local"||op=="rollback"||op=="connect"){
+                    string prompt=op=="connect"?"Trust this publisher for future updates? Only accept a file received from a trusted source.":
+                        op=="rollback"?"Restore the last saved program files and restart SUNNY?":
+                        op=="local"?"Only install a ZIP and checksum received from a trusted source. Build and restart SUNNY?":
+                        "Install the verified release and restart SUNNY?";
+                    if(MessageBox.Show(this,prompt,"SUNNY Update Center",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){Send(id,new{cancelled=true});return;}
+                }
+                break;
+            }
+            case "mirrorscan":Send(id,ScanMirror());return;
+            case "mirrorplace":
+                try{Send(id,PositionMirror(d));}catch{DetachMirror();throw;}return;
+            case "mirrorsetup":External("https://github.com/leapbtw/uxplay-windows/releases");Send(id,new{ok=true});return;
+            case "linksearch":
+                string query=((string)d["query"]).Trim();
+                if(query.Length==0||query.Length>240||voiceBusy||!players.ContainsKey("Music")||players["Music"].CoreWebView2==null)
+                    throw new Exception(voiceBusy?"Wait for your previous request.":"Open YouTube Music in SUNNY first.");
+                StopListening();voiceBusy=true;voiceSerial++;
+                VoiceSearch(query,voiceSerial);
+                Send(id,new{status="Searching for "+query});return;
+            case "phonelink":case "discover":case "artsearch":case "cover":case "music":case "stats":case "games":case "scan":case "apply":case "media":case "drive":case "storage":break;
+            default:throw new Exception("Unknown control.");
+            }
+            if(worker.HasExited)throw new Exception("Local service stopped. Reopen Sunny OS.");
+            worker.StandardInput.WriteLine(System.Text.RegularExpressions.Regex.Replace(raw,@"[^\u0000-\u007F]",m=>"\\u"+((int)m.Value[0]).ToString("x4")));worker.StandardInput.Flush();
+        }catch(Exception ex){Send(id,new{error=ex.GetBaseException().Message});}
+    }
+}

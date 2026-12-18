@@ -143,6 +143,13 @@ $packageFiles = @($tracked | Where-Object {
     $head = ($_ -split '/')[0]
     ($dirs -ccontains $head -and $_ -like '*/*') -or ($paths -ccontains $_)
 })
+# Six original full-size backgrounds are exported separately by the cloud gallery.
+$cloudArt = @('web/eva/command.png','web/eva/crimson.png','web/eva/glacial.png','web/eva/matrix.png','web/eva/third.png','web/eva/violet.png')
+$packageFiles = @($packageFiles | Where-Object { $cloudArt -cnotcontains $_ })
+foreach ($full in $cloudArt) {
+    $preview = $full.Replace('.png','-thumb.jpg')
+    if ($packageFiles -cnotcontains $preview) { throw "Missing cloud artwork offline preview: $preview" }
+}
 $blocked = @($packageFiles | Where-Object {
     $_ -match '(?i)(^|/)(\.git|\.sunny-updates|__pycache__|\.env(?:\..*)?|private\.dpapi|publisher\.json|secrets\.json|credentials\.json|[^/]+\.(?:pfx|p12|pem|key|pyc|log|tmp))($|/)'
 })

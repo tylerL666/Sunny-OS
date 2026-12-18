@@ -1,0 +1,21 @@
+/* Optional lyrics view, designed for SunnyOS rather than a copied player UI. */
+#lyricsPanel{position:relative;min-width:0;max-width:100%;border:1px solid #ffffff24;border-radius:20px;padding:16px;background:linear-gradient(145deg,#172333ed,#080e19e8);box-shadow:inset 0 1px 0 #ffffff20;display:flex;flex-direction:column;gap:10px;z-index:2;overflow:hidden}
+.lyricsHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lyricsHead h3{margin:0;font-weight:600;font-size:19px}
+#lyricsClose{width:32px;height:32px;padding:0;border-radius:10px}
+#lyricsStatus{color:#adbad0;font-size:12px;margin:0}
+#lyricsLines{position:relative;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:100px;max-height:45vh;padding:15px 6px 22vh}
+.lyricLine{font-size:clamp(17px,1.65vw,27px);line-height:1.34;font-weight:600;color:#a4afc2;white-space:pre-wrap;padding:8px 0;overflow-wrap:anywhere}
+.lyricLine.active{color:#f8fbff;text-shadow:0 0 20px #bdd8ff20}
+.lyricsActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.lyricsActions label{font-size:12px;color:#d2dbea}
+.lyricsActions button{font-size:12px;padding:6px 10px}
+#lyricsSource{font-size:11px;color:#b6c2d2}
+#musicTabs #lyricsToggle[aria-pressed=true]{background:color-mix(in srgb,var(--ice) 24%,var(--base));color:#f7f9ff}
+@media(min-width:1161px){
+ #cinematic.lyrics-open #lyricsPanel{position:absolute;right:clamp(16px,3vw,48px);top:clamp(12px,3vh,36px);bottom:clamp(12px,3vh,36px);width:33%;max-width:560px}
+ #cinematic.lyrics-open #lyricsLines{flex:1;max-height:none;min-height:0}
+ body.nowStage #cinematic.lyrics-open .deck{grid-template-columns:minmax(0,27%) minmax(0,32%);gap:3%}
+ body.nowStage #cinematic.lyrics-open .stageFoot{width:64%}
+}
+@media(max-width:1160px){#lyricsPanel{margin:12px 0}#lyricsLines{max-height:32vh}}

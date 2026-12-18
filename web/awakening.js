@@ -35,9 +35,9 @@
    const items=sequence(),i=items.findIndex(o=>o.value===active);
    choose(items[i<0?(dir>0?0:items.length-1):(i+dir+items.length)%items.length].value);
  }
- const load=async src=>{const im=new Image();im.decoding='async';im.src=typeof window.claritySource==='function'?await window.claritySource(src):src;im.alt='';
-   try{await im.decode()}catch(e){if(im.src===src)throw e;im.src=src;await im.decode()}return im};
- async function view(){if(url){const old=url;const resolved=window.claritySource?await window.claritySource(old):old;if(old!==url)return;$('artLarge').src=resolved;$('artName').textContent=currentLabel;$('artLarge').alt=currentLabel}}
+ const load=async src=>{const im=new Image();im.decoding='async';im.src=window.cloudArtworkSource?.(src)??(typeof window.claritySource==='function'?await window.claritySource(src):src);im.alt='';
+   try{await im.decode()}catch(e){const fallback=window.cloudArtworkPreview?.(src)||src;if(im.getAttribute('src')===fallback)throw e;im.src=fallback;await im.decode()}return im};
+ async function view(){if(url){const old=url;const resolved=window.cloudArtworkSource?.(old)??(window.claritySource?await window.claritySource(old):old);if(old!==url)return;$('artLarge').src=resolved;$('artName').textContent=currentLabel;$('artLarge').alt=currentLabel}}
  async function refresh(){
    clearTimeout(timer);
    const n=++generation;

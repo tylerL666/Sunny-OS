@@ -30,7 +30,35 @@
    if(!hasTrack||custom||(verified&&quality>=720))return false;
    return newArtwork||elapsed>45000;
  }
- const api={createLookupGate,shouldLookup,playerArtKey,newPlayerArt,preferCover};
+ function albumCacheKey(t){
+   const clean=value=>String(value||'').normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g,' ');
+   const artist=clean(t?.artist),album=clean(t?.album),title=clean(t?.title);
+   return artist&&album?JSON.stringify([artist,'album',album]):JSON.stringify([artist,'track',title]);
+ }
+ function previewCandidates(urls){
+   const direct=new Set(),hd=new Set(),fallback=new Set();
+   for(const src of urls||[]){
+     let u;try{u=new URL(src)}catch{continue}
+     if(!/^https:\/\/(lh[3-6]\.(googleusercontent|ggpht)\.com|i\.ytimg\.com)$/.test(u.origin)||u.username||u.password)continue;
+     direct.add(u.href);
+     const v=new URL(u.href);
+     if(u.hostname.startsWith('lh')){
+       const base=u.pathname.replace(/=(?:w\d+|s\d+)[^/]*$/,'');
+       v.pathname=base+'=s1600';hd.add(v.href);
+       v.pathname=base+'=w1600-h1600-l90-rj';fallback.add(v.href);
+     }else if(/\/vi(?:_webp)?\//.test(v.pathname)){
+       v.pathname=v.pathname.replace(/[^/]+(\.jpg|\.webp)$/,'maxresdefault$1');hd.add(v.href);
+     }
+   }
+   const d=[...direct],h=[...hd];
+   return [...new Set([d[0],h[0],...d.slice(1),...h.slice(1),...fallback].filter(Boolean))].slice(0,8);
+ }
+ function cachePut(cache,key,value,limit=4,byteLimit=48*1024*1024){
+   cache.delete(key);cache.set(key,value);
+   const bytes=()=>[...cache.values()].reduce((total,item)=>total+item.bytes,0);
+   while(cache.size>limit||bytes()>byteLimit)cache.delete(cache.keys().next().value);
+ }
+ const api={createLookupGate,shouldLookup,playerArtKey,newPlayerArt,preferCover,albumCacheKey,previewCandidates,cachePut};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else root.SunnyArtPolicy=api;
 })(globalThis);

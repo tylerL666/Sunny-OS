@@ -2,6 +2,7 @@
 import base64,contextlib,json,os,re,secrets,sqlite3,threading,time,unicodedata,urllib.parse,urllib.request
 from pathlib import Path
 from collections import OrderedDict
+from concurrent.futures import Future
 DB=Path(os.environ.get('LOCALAPPDATA',Path.home()))/'SunnyOS'/'Rei'/'AlbumArt.sqlite3'
 OPTIONS={}
 GUARD=threading.Lock()
@@ -9,7 +10,8 @@ LAST_MB=0
 RECENT=[]
 RAM_COVERS=OrderedDict()
 RAM_LIMIT=12*1024**2
-RAM_COUNT=3
+RAM_COUNT=4
+INFLIGHT={}
 CACHE_GUARD=threading.Lock()
 
 def valid(ok,why):
@@ -148,10 +150,10 @@ def choices(who,track,release,manual,deadline,settings):
                 if entity=='album' and not album(release):continue
             seen.add(row['url']);results.append(dict(row,via=entity))
     for name in list(dict.fromkeys(names))[:2]:
-        # Exact album and artist avoids misleading featured-artist track credits.
-        if not manual and album(release):gather(name,release,'album')
-        if not results and (not manual or track):gather(name,track,'song')
-        if not results and manual:gather(name,release,'album')
+        # Match title and artist, then corroborate the release. An exact
+        # album/artist lookup is the fallback when track credits differ.
+        if not manual or track:gather(name,track,'song')
+        if not results and (manual or album(release)):gather(name,release,'album')
         if results:break
     if settings['mb'] and (not results or manual):
         try:extra=variants(artist(who),deadline)
@@ -172,17 +174,41 @@ def choices(who,track,release,manual,deadline,settings):
     return results,list(dict.fromkeys(names))
 def encoded(data,via,who,release):
     return dict(url='data:image/jpeg;base64,'+base64.b64encode(data).decode('ascii'),via=via,match=who,release=release)
+def jpeg_dimensions(data):
+    # Read the encoded dimensions rather than trusting the CDN's requested size.
+    if data[:2]!=b'\xff\xd8':return (0,0)
+    i=2
+    while i+3<len(data):
+        if data[i]!=255:return (0,0)
+        while i<len(data) and data[i]==255:i+=1
+        if i>=len(data):break
+        marker=data[i];i+=1
+        if marker in (0xd9,0xda):break
+        if marker==1 or 0xd0<=marker<=0xd7:continue
+        if i+2>len(data):break
+        length=int.from_bytes(data[i:i+2],'big')
+        if length<2 or i+length>len(data):break
+        if marker in (0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf) and length>=7:
+            return (int.from_bytes(data[i+5:i+7],'big'),int.from_bytes(data[i+3:i+5],'big'))
+        i+=length
+    return (0,0)
 def download(row,deadline):
     valid(trusted(row['url']),'Invalid artwork source')
     u=urllib.parse.urlsplit(row['url'])
-    for size in (1600,1200,600):
+    best=None;quality=0
+    for size in (1600,1200,800,600):
         path=re.sub(r'/\d+x\d+[^/]*\.(?:jpg|png)$',f'/{size}x{size}bb.jpg',u.path)
         if path==u.path:continue
         try:
             data=fetch(u._replace(path=path).geturl(),deadline,4000000)
-            if data.startswith(b'\xff\xd8\xff'):return data
+            w,h=jpeg_dimensions(data)
+            q=min(w,h)
+            if max(w,h)<=4096 and q>quality:
+                best=data;quality=q
+                if quality>=1200:return best
         except Exception:pass
-    return None
+        if time.monotonic()>=deadline-.25:break
+    return best if quality>=320 else None
 def lookup(d):
     op=d.get('op','auto');who=artist(d.get('artist'));song=clean(d.get('title'));release=clean(d.get('album'))
     deadline=time.monotonic()+12
@@ -228,14 +254,44 @@ def lookup(d):
         if hit:
             RAM_COVERS.move_to_end(ident)
             return encoded(hit[2],'memory',hit[0],hit[1])
-    rows,names=choices(who,song,release,False,deadline,settings)
-    for row in rows[:3]:
-        data=download(row,deadline)
-        if not data:continue
-        with CACHE_GUARD:
-            RAM_COVERS[ident]=(row['artist'],row['album'],data)
+    # Polling and quick skips can ask for the same album before its first
+    # download completes. Share the in-flight lookup instead of downloading twice.
+    with CACHE_GUARD:
+        hit=RAM_COVERS.get(ident)
+        if hit:
             RAM_COVERS.move_to_end(ident)
-            while len(RAM_COVERS)>RAM_COUNT or sum(len(v[2]) for v in RAM_COVERS.values())>RAM_LIMIT:
-                RAM_COVERS.popitem(last=False)
-        return encoded(data,row['via'],row['artist'],row['album'])
-    return dict(reason='No verified cover · try Artwork library')
+            return encoded(hit[2],'memory',hit[0],hit[1])
+        pending=INFLIGHT.get(ident)
+        owner=pending is None
+        if owner:
+            pending=Future()
+            INFLIGHT[ident]=pending
+    if not owner:
+        shared=pending.result(timeout=max(0.1,deadline-time.monotonic()))
+        if shared.get('url') and album(release) and album(shared.get('release'))!=album(release):
+            return dict(reason='No shared verified album cover; retrying later')
+        return shared
+    try:
+        rows,names=choices(who,song,release,False,deadline,settings)
+        result=dict(reason='No verified cover · try Artwork library')
+        for row in rows[:3]:
+            data=download(row,deadline)
+            if not data:continue
+            # Only share an album-level cache entry if the result corroborates
+            # the reported album. A different-release track fallback is song-only.
+            if not album(release) or album(release)==album(row['album']):
+                with CACHE_GUARD:
+                    RAM_COVERS[ident]=(row['artist'],row['album'],data)
+                    RAM_COVERS.move_to_end(ident)
+                    while len(RAM_COVERS)>RAM_COUNT or sum(len(v[2]) for v in RAM_COVERS.values())>RAM_LIMIT:
+                        RAM_COVERS.popitem(last=False)
+            result=encoded(data,row['via'],row['artist'],row['album'])
+            break
+        pending.set_result(result)
+        return result
+    except Exception as ex:
+        pending.set_exception(ex)
+        raise
+    finally:
+        with CACHE_GUARD:
+            if INFLIGHT.get(ident) is pending:INFLIGHT.pop(ident,None)

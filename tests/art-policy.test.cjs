@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {createLookupGate,shouldLookup,newPlayerArt,playerArtKey,preferCover}=require('../web/art-policy.js');
+const {createLookupGate,shouldLookup,newPlayerArt,playerArtKey,preferCover,albumCacheKey,previewCandidates,cachePut}=require('../web/art-policy.js');
 test('same song polls share the active lookup',async()=>{
  const gate=createLookupGate();let begin=0,finish;
  const pending=new Promise(r=>{finish=r});
@@ -45,4 +45,27 @@ test('verified album cover outranks inflated player thumbnails',()=>{
  assert.equal(preferCover(120,'catalog',600,'player'),false);
  assert.equal(preferCover(1600,'catalog',1000,'catalog'),true);
  assert.equal(preferCover(120,'player',120,'windows'),true);
+});
+
+test('album cache is shared between tracks but not unrelated artists or missing albums',()=>{
+ const a={artist:'Artist',album:' Album ',title:'one'};
+ assert.equal(albumCacheKey(a),albumCacheKey({...a,title:'two',album:'album'}));
+ assert.notEqual(albumCacheKey(a),albumCacheKey({...a,artist:'Other'}));
+ assert.notEqual(albumCacheKey({...a,album:''}),albumCacheKey({...a,album:'',title:'two'}));
+});
+test('thumbnail URL leads and HD variants follow without duplicate sources',()=>{
+ const url='https://lh3.googleusercontent.com/art=w60-h60';
+ const list=previewCandidates([url,url,'https://untrusted.example/x']);
+ assert.equal(list[0],url);
+ assert.ok(list.includes('https://lh3.googleusercontent.com/art=s1600'));
+ assert.equal(list.length,new Set(list).size);
+});
+test('decoded cache respects both count and byte limit',()=>{
+ const cache=new Map();
+ cachePut(cache,'a',{bytes:5},4,10);
+ cachePut(cache,'b',{bytes:5},4,10);
+ cachePut(cache,'c',{bytes:7},4,10);
+ assert.deepEqual([...cache.keys()],['c']);
+ cachePut(cache,'large',{bytes:11},4,10);
+ assert.equal(cache.size,0);
 });

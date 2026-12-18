@@ -77,7 +77,7 @@ async function refreshCoverOnce(playerChanged=false){
   pendingClear=setTimeout(()=>{if(version===artVersion&&shownIdentity!==identity)applyCover('')},650)
  }
  if(!t){applyCover('');return}
- const key='hd-v3/'+identity
+ const key=SunnyArtPolicy.albumCacheKey(t)
  const file=await imageStore(albumKey(t)).catch(()=>null)
  if(version!==artVersion)return
  if(file){
@@ -95,20 +95,20 @@ async function refreshCoverOnce(playerChanged=false){
   const label=$('coverStatus');
   if(label){label.textContent=featuredImage&&shownIdentity===identity?featuredImage.naturalWidth+' × '+featuredImage.naturalHeight+' · '+(bestKind==='catalog'?'Catalog cover':bestQuality>=720?'Player source':'Low-resolution player image'):(finished?'No cover found':'Finding artwork…');label.title=status}
  }
- async function consider(url,label='Windows',kind='player'){
+ async function consider(url,label='Windows',kind='player',cacheable=false){
   if(!url||version!==artVersion||url===bestCover||(kind==='player'&&bestKind==='catalog'&&bestQuality>=720))return
   const probe=new Image();probe.referrerPolicy='no-referrer';probe.src=url
   try{await Promise.race([probe.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),3500))])}catch{errors.push(label+' unavailable');return}
   if(version!==artVersion)return
   const quality=Math.min(probe.naturalWidth,probe.naturalHeight)
   if(SunnyArtPolicy.preferCover(quality,kind,bestQuality,bestKind)){bestQuality=quality;bestCover=url;bestKind=kind;bestSource=origin=label;applyCover(url,probe);report()
-   if(kind==='catalog'&&quality>=720){
-    coverMemory.delete(key);coverMemory.set(key,{url,probe})
-    if(coverMemory.size>3)coverMemory.delete(coverMemory.keys().next().value)
+   if(kind==='catalog'&&quality>=720&&cacheable){
+    SunnyArtPolicy.cachePut(coverMemory,key,{url,probe,bytes:4*probe.naturalWidth*probe.naturalHeight+2*url.length})
    }}
  }
  const warm=coverMemory.get(key)
- if(warm&&Math.min(warm.probe.naturalWidth,warm.probe.naturalHeight)>bestQuality){
+ if(warm){coverMemory.delete(key);coverMemory.set(key,warm)}
+ if(warm&&SunnyArtPolicy.preferCover(Math.min(warm.probe.naturalWidth,warm.probe.naturalHeight),'catalog',bestQuality,bestKind)){
   bestQuality=Math.min(warm.probe.naturalWidth,warm.probe.naturalHeight);bestCover=warm.url
   bestKind='catalog';bestSource=origin='Recent verified cover';applyCover(warm.url,warm.probe);report()
  }
@@ -119,37 +119,23 @@ async function refreshCoverOnce(playerChanged=false){
  if(version!==artVersion)return
  const urls=artNorm(meta.title)===artNorm(t.title)&&(!meta.artist||!t.artist||artNorm(meta.artist)===artNorm(t.artist))?[...(meta.urls||[])]:[]
  if(/^https:\/\//.test(rawArt))urls.push(rawArt)
- const choices=new Set()
- for(const src of urls){
-  let u;try{u=new URL(src)}catch{continue}
-  if(!/^https:\/\/(lh[3-6]\.(googleusercontent|ggpht)\.com|i\.ytimg\.com)$/.test(u.origin)||u.username||u.password)continue
-  const hd=new URL(src)
-  if(u.hostname.startsWith('lh')){
-   const base=u.pathname.replace(/=(?:w\d+|s\d+)[^/]*$/,'')
-   hd.pathname=base+'=s0';choices.add(hd.href)
-   hd.pathname=base+'=s1600';choices.add(hd.href)
-   for(const size of [1600,1000]){hd.pathname=base+'=w'+size+'-h'+size+'-l90-rj';choices.add(hd.href)}
-  }else if(/\/vi(?:_webp)?\//.test(hd.pathname)){
-   hd.pathname=hd.pathname.replace(/[^/]+(\.jpg|\.webp)$/,'maxresdefault$1');choices.add(hd.href)
-  }
-  choices.add(u.href)
- }
- if(!choices.size)errors.push('No matching player image')
- const urlsToTry=[...choices].slice(0,8)
+ // Show the actual player thumbnail first, with HD variants in parallel.
+ const urlsToTry=SunnyArtPolicy.previewCandidates(urls)
+ if(!urlsToTry.length)errors.push('No matching player image')
  const player=async()=>{
-  for(let i=0;i<urlsToTry.length;i+=3){
-   if(version!==artVersion||(bestKind==='catalog'&&bestQuality>=720))break
-   await Promise.all(urlsToTry.slice(i,i+3).map(url=>consider(url,'YouTube Music')))
+  for(let i=0;i<urlsToTry.length;i+=4){
+   if(version!==artVersion||(bestKind==='catalog'&&bestQuality>=720)||bestQuality>=1600)break
+   await Promise.all(urlsToTry.slice(i,i+4).map(url=>consider(url,'YouTube Music')))
   }
  }
  const catalog=async()=>{
   if(!t.artist)return
   // Let skip bursts settle before spending a provider request.
-  await new Promise(done=>setTimeout(done,1000))
+  await new Promise(done=>setTimeout(done,350))
   if(version!==artVersion||(bestKind==='catalog'&&bestQuality>=720))return
   try{
    const result=await api('music',{cmd:'albumart',title:t.title,artist:t.artist,album:t.album})
-   if(result.url)await consider(result.url,(['database','memory'].includes(result.via)?'Recent HD cover':result.via==='album'?'Apple album':'Apple track')+(result.match?' · '+result.match:''),'catalog')
+   if(result.url)await consider(result.url,(['database','memory'].includes(result.via)?'Recent HD cover':result.via==='album'?'Apple album':'Apple track')+(result.match?' · '+result.match:''),'catalog',!t.album||artNorm(t.album)===artNorm(result.release))
    else errors.push(result.reason||'No catalog match')
   }catch{errors.push('Catalog unavailable')}
  }

@@ -1,0 +1,1 @@
+Run Build browser update.cmd on Windows, then launch Sunny-Browser.exe. ChatGPT inherits EVA palette; Native / EVA toolbar button removes or reapplies local CSS without reloading. Styling is restricted to chatgpt.com. Existing executable is unchanged. Windows compilation and live site compatibility not tested. No additional artwork included.

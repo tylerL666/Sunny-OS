@@ -1,0 +1,2 @@
+FINAL IMPACT — interface and Discover routing update
+Run Build browser update.cmd, then Sunny-Browser.exe. The original Sunny.exe is a fallback only; it does not support the new search bridge. In Resonance, Discover is now visible by default. Enter your replacement API key locally or paste a YouTube video link. The official embedded player may reject some videos. Windows compilation and live playback have not been tested. Select MAGI / Core for the neutral EVA look. Existing theme preferences are retained. No API key is bundled.

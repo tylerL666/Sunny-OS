@@ -1,0 +1,6 @@
+Optional iPhone shell source, not required to use the Safari beta.
+In Xcode create an iOS App target with SwiftUI and iOS 17 or later. Replace the generated @main Swift file with SunnyLinkApp.swift. Set your team and unique bundle ID. Add these values to the target's Info settings:
+NSLocalNetworkUsageDescription (String) = Connect to my SUNNY desktop on my local Wi-Fi.
+NSAppTransportSecurity (Dictionary) > NSAllowsLocalNetworking (Boolean) = YES
+If App Transport Security blocks the local HTTP URL, explicitly allow insecure HTTP for only the PC's exact numeric IP in NSExceptionDomains with NSExceptionAllowsInsecureHTTPLoads set to YES. Do not open the server to the internet.
+Run on your device and grant local network access. Enter only the dotted PC address. Pair with the displayed code. The shell loads the same remote as Safari. Stop Link on the PC to revoke access before switching devices. No certificate or account information belongs in this folder.

@@ -1,0 +1,15 @@
+SUNNY OS 6.5 / VOICE  •  Windows preview
+
+Close 6.4. Extract the entire ZIP into a new folder. Run Start SunnyOS.cmd and keep the 6.4 folder as a fallback.
+Open YouTube Music in SUNNY once per launch, sign in if needed, and play a track. Leave SUNNY running. Stop & close ends the session and switches voice off.
+
+Open Settings > Voice control. Choose one mode.
+• Shortcut — Tap Ctrl + M once and release. Wait for the Windows cue and say “Play Cherry Waves by Deftones.” Tap again while listening or searching to cancel. Ctrl + J and Ctrl + B are alternatives. This is a system-wide shortcut while enabled. Some games reserve keys.
+• Hey Sunny — Your default microphone stays active while this mode is listening, even outside a game. Say “Hey Sunny,” pause for the cue, then say the song request. After each request it returns to listening for the wake phrase. A headset helps prevent the game or speakers triggering it.
+• Off — Releases the shortcut and microphone. SUNNY starts with voice off each time.
+
+Try Listen / cancel before starting a game. Watch the status in Settings. If you cannot hear the cue, check Windows system sounds. If speech is unavailable, check your default microphone, desktop app microphone permissions, .NET Framework System.Speech and installed English Windows speech recognition language. If a title is misheard, try the title alone or add “by” and the artist. The voice mode is independent of the lighting meter.
+
+Recognition runs through local Windows speech recognition. SUNNY does not save microphone audio. The recognized request is sent as a search to YouTube Music in your music profile and can appear in its search history. False activations are possible. The best matching playable result is requested automatically. A lookup without a match leaves your current track alone. Site changes, login requirements and autoplay restrictions can prevent playback.
+
+This release adds voice control to 6.4. The live Windows build, microphone, hotkey and YouTube Music integration need testing on Windows. No lyrics or additional artwork changes in this preview.

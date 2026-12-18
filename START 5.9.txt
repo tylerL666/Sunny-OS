@@ -1,0 +1,15 @@
+SUNNY OS 5.9 / RESONANCE  |  Windows x64
+Close earlier versions. Extract all files into a new permanent folder.
+Run Start SunnyOS.cmd to build and open Sunny-Browser.exe on Windows.
+Use that new executable for your desktop shortcut. Re-enable sign-in from the new folder if needed.
+Requires the Windows .NET Framework compiler and Edge WebView2 Runtime as in 5.8.
+Existing local settings and MusicProfile are reused. Google may require sign-in again.
+
+1. Select RESONANCE and play a track in YouTube Music.
+2. Select Now Playing. Check the resolution under the artist and the source below the controls.
+3. Switch to MAGI, then Discord, then RESONANCE. Check that the same song keeps playing.
+4. Test the mini player and resize the window. Stop & close explicitly closes the music session.
+If the view doesn't load, try Reload. If compilation fails, check Sunny-build.log.
+The embedded web interface can change. Actual artwork sizes, sign-in, playback and media buttons depend on the service.
+As in 5.8, automatic artwork fallback may send artist and title to Apple's catalog.
+This package includes source and the local Windows build launcher. Native execution has not been tested.

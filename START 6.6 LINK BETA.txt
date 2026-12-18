@@ -1,0 +1,14 @@
+SUNNY OS 6.6 / LINK  •  iPhone companion beta
+
+1. Close the old build. Extract the whole ZIP into a new Windows folder. Run Start SunnyOS.cmd. Keep 6.5 for rollback.
+2. Open YouTube Music in SUNNY and play a song. On the PC go to Settings > Phone Link. Select your home network address and choose Start Phone Link. Use only on trusted private Wi-Fi. If Windows prompts, allow the app on Private networks only.
+3. With the phone on the same home network, scan the QR with the iPhone camera and open in Safari. Or type the exact http:// address shown. For an app icon, use Share > Add to Home Screen before entering the code, then launch the icon. Allow local network access if prompted.
+4. Enter the six digits shown on your PC within five minutes. Use Play, previous, next, PC volume, mute and Song by artist. Try “Cherry Waves by Deftones”. The search uses your existing YouTube Music session. The artwork switches to a SUNNY background when the cover is not available. Change scene cycles the phone backdrop only.
+5. The dashboard reports the PC's CPU, RAM and available NVIDIA readings. Metrics may update more slowly when minimized. The PC must remain awake with SUNNY running.
+6. Stop Link on the PC, disconnect on the phone or close SUNNY to revoke access. One phone per session. New pairing is needed after restarting, six incorrect attempts or eight hours. If reconnecting fails, refresh addresses, use the home LAN address rather than a VPN adapter, and check guest-network isolation and Windows private firewall permissions. No router port forwarding.
+
+Privacy
+Link is off by default. Local HTTP is unencrypted. Anyone monitoring network traffic could see the code, session token and metadata and control media. Never use this on shared/public networks or expose port 48665 to the internet. Album images may load from YouTube or Apple. Searches are sent to YouTube Music. Phone Link does not provide arbitrary desktop, file or microphone access.
+
+Scope
+Safari is the usable phone client. This archive also contains optional SwiftUI wrapper source under iOS. No compiled IPA, iPhone screen mirroring, message access or file transfer is included. Live Windows, iOS and WebView2 testing remains outstanding. The 6.5 voice and other desktop features are retained. See earlier release notes for setup.

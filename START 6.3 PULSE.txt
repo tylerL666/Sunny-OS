@@ -1,0 +1,10 @@
+SUNNY OS 6.3 / PULSE
+Close SUNNY and extract the entire ZIP to a new folder. Run Start SunnyOS.cmd. The launcher builds the updated WebView2 shell on Windows x64. Keep 6.2 as a fallback.
+
+In RESONANCE, play music and select Now Playing. The player fills the content area and hides the separate dashboard background. Immersive fills the window. Escape exits immersive mode.
+The current scene supplies the accent color. Controls fade after four idle seconds during playback. Move the pointer, tap or use the keyboard to reveal them.
+Settings > Now Playing has separate switches for control fading and audio-reactive lighting. Reduced motion disables both effects.
+The glow uses the peak level of the Windows default multimedia output, including sounds from other apps. It does not access a microphone or store audio. If the meter is unavailable, playback continues without the glow.
+Background shuffle still runs every 15 seconds during playback by default. See the 6.0 notes for artwork credits.
+
+Checked with simulated playback and meter events. The Windows build, live audio meter and WebView2 rendering have not been tested on this machine.

@@ -1,0 +1,92 @@
+MAGI 4.2 IMMERSION
+Fullscreen starts automatically. F11 toggles, Esc exits. Disable automatic fullscreen in Settings. Existing executable retained. Artwork imports appear across the background. Additional pilot artwork is not bundled.
+
+MAGI 4.0 / REBUILD — interface upgrade
+
+New: Ctrl+K command palette, quick EVA theme selector, immersive media mode, staged EVA lighting colors, diagnostics, and responsive shell. Lighting is never applied automatically. Existing executable and worker are unchanged from 3.2. Windows testing is required.
+
+SUNNY OS    /    REI EDITION    2.1
+Windows 11 x64
+
+UPGRADING FROM 2.0
+Turn off sign-in in the old app and close it before launching this version.
+Use a new folder and keep the old one until you are happy with the upgrade.
+2.1 reuses the desktop settings and reminders. Enable sign-in again in 2.1
+to point the Windows shortcut at the new location.
+
+1. Right-click the downloaded ZIP and choose Extract All. Keep the whole
+   Sunny folder together somewhere permanent, such as Documents.
+2. Open Sunny.exe. No terminal, separate Python installation or admin access
+   is needed. This build is unsigned. Use only a copy you trust.
+3. In Settings, turn on Start Sunny when I sign in if you want automatic
+   startup. Sunny defaults to a secondary screen. Use Open on and Move here
+   to pick a specific display. F11 toggles fullscreen. Esc exits fullscreen.
+4. Choose Full motion for all effects or Reduced motion to keep things quiet.
+
+CHATGPT AND YOUTUBE MUSIC
+Select ChatGPT on the left, or go to Media and click YouTube Music.
+These open the actual sites in separate WebView2 profiles. No API key
+is needed. Sign in directly with each site. Your Chrome cookies do not
+transfer. Use the Sunny arrow to return while keeping the site open.
+Close YouTube Music stops playback. Closing a panel does not sign out.
+Sign out on the sites before sharing your Windows account.
+Browser opens the site separately if your login provider, a verification
+check, DRM or a feature is unsupported inside WebView2. External links
+may open in your browser. Site features and playback restrictions depend
+on the service, your account and your connection.
+
+ARTWORK AND MEDIA
+Click Ruby for a larger portrait and a heart. Settings lets you use a
+custom banner. Choose artwork in Media saves a local image for an album
+or song. Reset artwork returns to automatic selection. Images are stored
+in this PC's dashboard profile. Supported files are JPG, PNG and WebP
+up to 20 MB. Artists and albums depend on player metadata.
+Sunny uses Windows media sessions. Auto prioritizes playing Chrome
+and YouTube sessions. Choose the source manually if needed. The built-in
+player can appear as Sunny player or WebView2. Try Refresh if delayed.
+When detection is enabled, Sunny also checks the embedded YouTube Music
+player's published title, artist and artwork for a larger matching image.
+It only displays artwork from approved Google hosts or Windows. Missing
+or low-resolution images depend on the player. The equalizer indicates
+playback rather than measured sound levels. System volume affects all apps.
+Disable detection in Settings if desired.
+
+GAME LIBRARY
+Steam and Epic installations are detected locally. Sunny reads local
+Steam covers first and requests missing art from Steam by numeric ID.
+Uncheck online covers to disable automatic network lookups. Find cover
+sends your query to Steam and lets you select a match from its catalog
+even for a non-Steam game. Chosen online covers use Steam each time.
+The picture button lets you pick a local file. Reset clears overrides.
+Manually added executables last for this session. Adding the same path
+again reuses its saved cover. Game launch targets do not change.
+
+FROST
+Keep OpenRGB's local SDK server running on port 6742. Scan, choose the
+zones and apply. Device modes can affect other zones on that device.
+Mouse and keyboard are excluded. No hardware settings change at startup.
+
+LOCAL DATA AND REMOVAL
+The desktop profile is separate and does not migrate your old browser
+version's settings, reminders or game shortcuts. Reminders need Sunny open.
+Turn off sign-in before moving the folder. To remove Sunny, turn off
+sign-in, close it and remove its folder. If needed, remove only the
+Sunny OS - Rei Edition shortcut in shell:startup. Your local app data
+remains in %LOCALAPPDATA%\SunnyOS\Rei until you remove it.
+
+TROUBLESHOOTING
+Check that you extracted everything. The desktop window uses Microsoft
+Edge WebView2 Runtime and .NET Framework 4.8. If music reports a missing
+DLL, check Microsoft's Visual C++ 2015-2022 x64 runtime. Do not download
+individual DLLs from third-party sites.
+
+SOURCE
+Sunny.exe is built from source\Sunny.cs and source\Sunny.ico with Roslyn
+C# compiler, .NET Framework 4.8 references and the included WebView2 DLLs.
+From this folder in a Visual Studio Developer Command Prompt run
+csc /target:winexe /platform:x64 /optimize+ /out:Sunny.exe /win32icon:source\Sunny.ico /r:System.Windows.Forms.dll,System.Drawing.dll,System.Web.Extensions.dll,Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.WinForms.dll source\Sunny.cs
+The app and web folders contain the worker and interface source.
+The Sunny code and OpenRGB-Python are under GPLv3. See licenses, runtime
+and the bundled package metadata for third-party license terms.
+
+MAGI 3.2: expanded interface palettes, centered Ruby head, EVA launcher icon, and automatic HD album lookup (sends song title and artist to Apple iTunes Search when existing artwork is below 1000px; no account required). Existing Windows media and OpenRGB integrations retained. Windows runtime testing is still required.

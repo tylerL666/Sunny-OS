@@ -1,0 +1,345 @@
+'use strict'
+const $=id=>document.getElementById(id),make=(tag,cls='',text='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
+const icons={
+ Mirror:'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2M10 5h4M11 19h2',
+ Comms:"M3 4h18v13H8l-5 4zM8 10h.1M12 10h.1M16 10h.1", Link:"M7 2h10v20H7zM10 18h4",
+ Chat:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4q-2 0-2-2V7q0-3 3-3zM7 10h.1M12 10h.1M17 10h.1',
+ Photo:'M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M16 8h.1',
+ Media:'M9 17V5l12-3v13M9 17a3 3 0 1 1-3-3h3M21 15a3 3 0 1 1-3-3h3',
+ Overview:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ Performance:'M2 13h5l3-9 4 16 3-7h5',
+ Storage:'M4 5h16l2 10v4H2v-4zM2 14h20M6 16.5h.1M10 16.5h.1',
+ Frost:'M12 1v22M3 7l18 10M3 17 21 7M8 3l4 3 4-3M8 21l4-3 4 3M3 11l4-2-1-5M21 13l-4 2 1 5M3 13l4 2-1 5M21 11l-4-2 1-5',
+ Games:'M8 6h8q4 0 5 6l1 5q-1 5-6-1H8q-5 6-6 1l1-5q1-6 5-6zM6 11h4M8 9v4M15 12h.1M18 10h.1',
+ Reminders:'M5 17h14l-2-4V9a5 5 0 0 0-10 0v4zM10 20q2 3 4 0M12 2v2',
+ Settings:'M4 6h8m4 0h4M4 12h3m4 0h9M4 18h9m4 0h3M12 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+ prev:'M5 5v14M19 5 8 12l11 7z',next:'M19 5v14M5 5l11 7-11 7z',play:'M4 5v14l10-7zM17 6v12M21 6v12',up:'M3 9h4l5-4v14l-5-4H3zM15 12h7M18.5 8.5v7',down:'M3 9h4l5-4v14l-5-4H3zM15 12h7',mute:'M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6'}
+function icon(key){const n=make('span');n.innerHTML='<svg style="display:block" width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.8"><path d="'+icons[key]+'"/></svg>';return n.firstChild}
+let tid
+function toast(text){clearTimeout(tid);$('toast').textContent=text;$('toast').hidden=false;tid=setTimeout(()=>$('toast').hidden=true,5500)}
+function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
+function save(key,val){try{localStorage.setItem(key,JSON.stringify(val));return true}catch{toast('Local storage is full or disabled. Changes may not persist.');return false}}
+const bridge=window.chrome?.webview,requests=new Map()
+let sequence=0
+bridge?.addEventListener('message',e=>{
+ const {id,result}=e.data,task=requests.get(id)
+ if(!task)return
+ clearTimeout(task.timer);requests.delete(id)
+ if(result?.error)task.reject(Error(result.error));else task.resolve(result)
+})
+function api(key,data={}){
+ return new Promise((resolve,reject)=>{
+  if(!bridge)return reject(Error('Open Sunny.exe to use the desktop controls.'))
+  const id=++sequence
+  const timer=setTimeout(()=>{requests.delete(id);reject(Error('No response from '+key+'. Try again.'))},key==='updates'?900000:['add','launch','login'].includes(key)?300000:key==='apply'?60000:14000)
+  requests.set(id,{resolve,reject,timer});bridge.postMessage({id,key,data})
+ })
+}
+function command(path,data){api(path,data).catch(e=>toast(e.message))}
+for(const page of ['Overview','Performance','Storage','Frost','Media','Mirror','Games','Comms','Reminders']){
+ const b=make('button','',page);b.dataset.page=b.dataset.icon=page;document.querySelector('nav').append(b)
+}
+const chatButton=make('button','','ChatGPT')
+chatButton.prepend(icon('Chat'))
+chatButton.onclick=()=>command('chat',{base:getComputedStyle(document.body).getPropertyValue('--base').trim(),surface:getComputedStyle(document.body).getPropertyValue('--surface').trim(),ice:getComputedStyle(document.body).getPropertyValue('--ice').trim()})
+document.querySelector('nav').append(chatButton)
+$('browserChat').onclick=()=>chatButton.click()
+function siteTheme(){return Object.fromEntries(['base','surface','ice'].map(k=>[k,getComputedStyle(document.body).getPropertyValue('--'+k).trim()]))}
+let gameScanned=false
+function show(page){
+ document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==page)
+ document.querySelectorAll('aside [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page))
+ $('title').textContent=page;scrollTo(0,0)
+ if(window.resonance)window.resonance(page==='Media')
+ if(page==='Comms')command('discord',siteTheme());
+ if(page==='Settings')getPrefs()
+ if(page==='Games'&&!gameScanned)loadGames()
+}
+document.querySelectorAll('[data-page]').forEach(b=>{if(b.dataset.icon)b.prepend(icon(b.dataset.icon));b.onclick=()=>show(b.dataset.page)})
+function compact(on){document.body.classList.toggle('compact',on);$('compact').textContent=on?'Full view':'Compact';show('Overview');save('compact',on)}
+$('compact').onclick=()=>compact(!document.body.classList.contains('compact'))
+compact(read('compact',false))
+let purrTimer
+$('ruby').onclick=()=>{$('kitty').showModal();$('pet').click()}
+$('byeRuby').onclick=()=>$('kitty').close()
+$('kitty').onclick=e=>{if(e.target===$('kitty'))$('kitty').close()}
+$('pet').onclick=()=>{
+ const n=Number(read('rubyPets',0))+1
+ save('rubyPets',n);$('pets').textContent='Purrrr  ·  '+n+(n===1?' pet':' pets')+'  ♥'
+ $('purr').textContent='Purrrrr ♥';clearTimeout(purrTimer);purrTimer=setTimeout(()=>$('purr').textContent='Desk buddy',2500)
+ if(document.body.classList.contains('quiet'))return
+ const heart=make('span','heart','♥');$('pet').append(heart)
+ heart.animate([{opacity:0,transform:'translateY(0) scale(.6)'},{opacity:1,offset:.25},{opacity:0,transform:'translateY(-60px) scale(1.35)'}],{duration:980}).onfinish=()=>heart.remove()
+}
+$('name').value=read('name','Tyler')
+function greeting(){
+ const now=new Date(),hour=now.getHours()
+ $('hello').textContent='Good '+(hour<12?'morning':hour<18?'afternoon':'evening')+($('name').value.trim()?', '+$('name').value.trim():'')+'.'
+ $('date').textContent=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})
+ $('clock').textContent=now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})
+}
+$('name').oninput=()=>{save('name',$('name').value);greeting()}
+function wall(v){$('hero').style.setProperty('--wall',v==='midnight'?'linear-gradient(140deg,#142638,#276c90 60%,#927bc8)':/^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(v)?'url("'+v+'")':'url("/eva/moon.jpg")')}
+let bannerURL,wallVersion=0
+async function setBanner(v){
+ const version=++wallVersion
+ if(bannerURL)URL.revokeObjectURL(bannerURL)
+ if(v!=='customHD')return wall(v)
+ const file=await imageStore('banner').catch(()=>null)
+ if(version!==wallVersion||!file)return
+ bannerURL=URL.createObjectURL(file)
+ $('hero').style.setProperty('--wall','url("'+bannerURL+'")')
+}
+setBanner(read('wall','rei'))
+function setWall(v){if(save('wall',v)){setBanner(v);dispatchEvent(new Event('wallchange'));show('Overview')}}
+$('reset').onclick=()=>setWall('rei');$('plain').onclick=()=>setWall('midnight');$('pick').onclick=()=>choosePhoto('banner',()=>setWall('customHD'))
+for(const [k,label] of Object.entries({down:'Volume down',prev:'Previous track',play:'Play or pause',next:'Next track',up:'Volume up',mute:'Toggle mute'})){
+ const b=make('button',k==='play'?'primary':'');b.title=label;b.setAttribute('aria-label',label);b.append(icon(k));b.dataset.action=k;b.onclick=()=>control(k);$('media').append(b)
+}
+const histories={CPU:[],GPU:[],RAM:[]}
+function chart(vals){
+ const box=make('div','spark')
+ if(!vals.length)return box
+ const pts=vals.map((v,i)=>[100-(vals.length-i-1)*100/29,39-.37*v])
+ let path='M'+pts[0]
+ for(let i=1;i<pts.length;i++){const [x,y]=pts[i],prev=pts[i-1],m=(x+prev[0])/2;path+=' C'+m+','+prev[1]+' '+m+','+y+' '+x+','+y}
+ const points=path
+ box.innerHTML='<svg width="100%" height="100%" viewBox="0 0 100 42" preserveAspectRatio="none"><path d="M0 40H100M0 20H100" stroke="#273a50" stroke-dasharray="2 3" fill="none"/><path d="'+points+'" stroke="var(--ice)" vector-effect="non-scaling-stroke" stroke-width="2" fill="none"/><circle cx="99" cy="'+(39-.37*vals.at(-1))+'" r="1.6" fill="var(--ice)"/></svg>';return box
+}
+function stats(data){
+ window.linkStats?.(data)
+ const {cpu,gpu,ram,drives}=data
+ const v=[['CPU',cpu,(data.name||'CPU unavailable').replace('AMD ','').split(' 12-Core')[0],data.name],['GPU',gpu?.load,gpu?gpu.name.replace('NVIDIA GeForce ','')+' · '+(gpu.temp??'—')+' °C':'No NVIDIA reading',gpu?gpu.name+' · '+(gpu.temp??'—')+' °C · '+(gpu.used??'—')+' / '+(gpu.total??'—')+' GB VRAM':'No NVIDIA reading'],['RAM',ram?.load,ram?ram.used+' / '+ram.total+' GB':'Memory unavailable']]
+ for(const [k,n] of v)if(Number.isFinite(n)){histories[k].push(n);if(histories[k].length>30)histories[k].shift()}
+ for(const id of ['stats','detail']){
+  const wrap=$(id)
+  if(!wrap.children.length)for(const [key] of v){
+   const card=make(id==='stats'?'button':'article','stat');card.append(make('span','kind',key),make('strong'),make('small'),make('div'))
+   if(id==='stats')card.onclick=()=>{if(document.body.classList.contains('compact'))compact(false);show('Performance')}
+   wrap.append(card)
+  }
+  v.forEach(([key,n,desc,long],i)=>{const x=wrap.children[i];x.children[1].textContent=Number.isFinite(n)?n+'%':'—';x.children[2].textContent=id==='detail'&&long?long:desc;const next=chart(histories[key])
+   x.lastChild.replaceWith(next)
+   const curve=next.querySelector('path:last-of-type')
+   if(curve && histories[key].length>1 && next.offsetWidth && !document.body.classList.contains('quiet')){
+    const d=curve.getTotalLength()
+    curve.animate([{strokeDasharray:Math.max(0,d-16)+' '+d},{strokeDasharray:d+' '+d}],{duration:520,easing:'ease-out'})
+   }})
+ }
+ for(const id of ['drives','allDrives']){
+  const wrap=$(id);if(wrap.dataset.drives===JSON.stringify(drives))continue;wrap.dataset.drives=JSON.stringify(drives);wrap.replaceChildren()
+  if(!drives.length)wrap.append(make('p','','No local drives reported.'))
+  for(const d of drives){
+   const pct=d.free/d.total*100,b=make('button','drive'),line=make('div','line'),track=make('div','track'),bar=make('span',pct<10?'low':'')
+   b.title='Open '+d.drive+' in Explorer';line.append(make('span','',d.drive),make('small','',d.free+' GB free of '+d.total+' GB'));bar.style.width=(100-pct)+'%';track.append(bar);b.append(line,track);b.onclick=()=>command('drive',{drive:d.drive});wrap.append(b)
+  }
+ }
+}
+let pending=false,timer
+async function poll(){
+ if(pending)return
+ pending=true;clearTimeout(timer);$('retry').disabled=true
+ let reason=''
+ try{
+  const d=await api('stats')
+  stats(d)
+  reason=(d.issues||[]).join('  /  ')
+  $('connection').textContent=d.windows?(reason?'Partial':'Live'):'Windows required'
+  $('connection').classList.toggle('ok',d.windows&&!reason)
+ }catch(e){
+  reason=e.message
+  $('connection').textContent='Offline';stats({drives:[]});$('connection').classList.remove('ok')
+ }finally{
+  $('why').textContent=reason;$('notice').hidden=!reason
+  pending=false;$('retry').disabled=false;timer=setTimeout(poll,4000)
+ }
+}
+$('retry').onclick=poll
+$('manage').onclick=()=>command('storage')
+let library=[],added=[],artURLs=[],shelfVersion=0
+const pendingCovers=[]
+let activeCovers=0
+function nextCover(){
+ while(activeCovers<3&&pendingCovers.length){
+  const job=pendingCovers.shift()
+  if(!job.card.isConnected)continue
+  activeCovers++
+  paintGame(job).finally(()=>{activeCovers--;nextCover()})
+ }
+}
+const shelfObserver=new IntersectionObserver(entries=>{
+ for(const e of entries)if(e.isIntersecting){
+  shelfObserver.unobserve(e.target)
+  pendingCovers.push(e.target.coverJob)
+ }
+ nextCover()
+},{rootMargin:'300px'})
+async function paintGame({card,g,key,img,reset}){
+ const local=await imageStore(key).catch(()=>null)
+ if(!card.isConnected)return
+ const candidates=[]
+ const match=read('coverId/'+key,'')
+ if(/^\d+$/.test(match))reset.hidden=false
+ if(local){
+  const url=URL.createObjectURL(local);artURLs.push(url);candidates.push(url);reset.hidden=false
+ }else if(/^\d+$/.test(match)){
+  for(const file of ['library_600x900.jpg','header.jpg'])candidates.push('https://shared.fastly.steamstatic.com/steam/apps/'+match+'/'+file)
+ }else if(/^\d{1,10}$/.test(g.steamId)){
+  try{const {art}=await api('cover',{id:g.id});if(art)candidates.push(art)}catch{}
+  if($('onlineArt').checked)for(const cdn of ['shared.fastly','cdn.akamai'])for(const file of ['library_600x900.jpg','header.jpg'])candidates.push('https://'+cdn+'.steamstatic.com/steam/apps/'+g.steamId+'/'+file)
+ }
+ if(!card.isConnected)return
+ function attempt(){if(candidates.length&&card.isConnected)img.src=candidates.shift()}
+ img.onload=()=>{card.classList.add('loaded');img.classList.toggle('wide',img.naturalWidth>img.naturalHeight)}
+ img.onerror=attempt;attempt()
+}
+$('onlineArt').checked=read('onlineArt',true)
+$('onlineArt').onchange=()=>{save('onlineArt',$('onlineArt').checked);renderGames()}
+function renderGames(){
+ const w=$('gameList');shelfObserver.disconnect();pendingCovers.length=0
+ w.replaceChildren();artURLs.forEach(url=>URL.revokeObjectURL(url));artURLs=[]
+ const games=[...added,...library].filter(g=>g.title.toLowerCase().includes($('search').value.toLowerCase().trim()))
+ $('totalGames').textContent=games.length+(games.length===1?' game':' games')
+ for(const g of games){
+  const key='game/'+(g.artId||g.path||g.source+g.title),card=make('div','gameCard'),cover=make('div','poster'),img=make('img'),label=make('span','platform',g.source)
+  const name=make('strong','',g.title),b=make('button','launch','Play'),edit=make('button','changeArt'),reset=make('button','restore','Reset')
+  img.alt='';img.referrerPolicy='no-referrer';img.decoding='async';reset.hidden=true
+  name.title=g.path||g.title;edit.title='Choose cover for '+g.title;edit.setAttribute('aria-label',edit.title);edit.append(icon('Photo'))
+  edit.onclick=()=>choosePhoto(key,renderGames);reset.onclick=()=>{localStorage.removeItem('coverId/'+key);resetPhoto(key,renderGames)}
+  const find=make('button','findArt','Find cover');find.onclick=()=>findCover(key,g)
+
+  b.setAttribute('aria-label','Play '+g.title)
+  b.onclick=()=>{if(g.path||confirm('Launch '+g.title+'?\n'+g.source))command('launch',{id:g.id})}
+  cover.style.setProperty('--tone',185+[...g.title].reduce((n,c)=>n+c.charCodeAt(0),0)%105)
+  cover.append(make('span','initial',g.title.slice(0,2).toUpperCase()),img,label,edit,reset,find)
+  const foot=make('div','gameFoot');foot.append(name,b);card.append(cover,foot);w.append(card)
+  card.coverJob={card,g,key,img,reset};shelfObserver.observe(card)
+ }
+ if(!games.length)w.append(make('p','',$('search').value?'No matches.':'No installations detected. Add a game above.'))
+}
+async function loadGames(){
+ $('rescan').disabled=true
+ try{library=(await api('games')).games;gameScanned=true;renderGames()}catch(e){toast(e.message)}finally{$('rescan').disabled=false}
+}
+$('rescan').onclick=loadGames;$('search').oninput=renderGames
+$('addgame').onclick=async()=>{const b=$('addgame');b.disabled=true;try{const g=await api('add');if(g.id){added.push(g);$('search').value='';renderGames()}}catch(e){toast(e.message)}finally{b.disabled=false}}
+let reminders=read('reminders',[])
+function drawReminders(){
+ $('list').replaceChildren();$('next').replaceChildren()
+ if(!reminders.length){$('next').append(make('p','','You’re all caught up.'));$('list').append(make('p','','No upcoming reminders.'))}
+ reminders.forEach((r,i)=>{
+  const row=make('div','row'),title=make('div','grow',r.text),done=make('button','text','Done')
+  const due=r.at<=Date.now()
+  title.append(make('small',due?'due':'',(due?'Due · ':'')+new Date(r.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})))
+  done.onclick=()=>{reminders.splice(i,1);save('reminders',reminders);drawReminders()}
+  row.append(title,done);$('list').append(row)
+  if(!i){const a=row.cloneNode(true);a.lastChild.onclick=done.onclick;$('next').append(a)}
+ })
+}
+$('alerts').onclick=async()=>{if(!('Notification'in window))return toast('Notifications unavailable on this PC.');toast('Desktop alerts: '+await Notification.requestPermission())}
+$('add').onsubmit=e=>{e.preventDefault();const at=Date.parse($('when').value),text=$('what').value.trim()
+ if(!text||!Number.isFinite(at)||at<=Date.now())return toast('Enter a reminder and a future time.')
+ reminders.push({at,text});reminders.sort((a,b)=>a.at-b.at);save('reminders',reminders);drawReminders();$('add').reset()}
+function tick(){greeting();for(const r of reminders)if(!r.sent&&r.at<=Date.now()){
+ r.sent=true;save('reminders',reminders);drawReminders();toast(r.text)
+ try{if(Notification.permission==='granted')new Notification('Sunny reminder',{body:r.text})}catch{}
+}}
+drawReminders();tick();setInterval(tick,1000)
+let zones=[],busy=false
+const pickColors=['#83d8ff','#f0faff','#a6e4ff','#000000']
+function rei(z){return /^(CPU|Case Rear|ARGB Header 2)$/.test(z.zone)||z.kind==='COOLER'?pickColors[1]:pickColors[0]}
+function checked(){return zones.filter(z=>z.enabled&&z.on)}
+function rgbState(){ $('apply').disabled=busy||!checked().length;$('scan').disabled=busy;$('percent').textContent=$('level').value+'%'}
+function renderLights(){
+ $('zones').replaceChildren()
+ zones.forEach((z,i)=>{
+ const row=make('div','row'),check=make('input'),color=make('input'),label=make('div','grow',z.kind+'  /  '+(z.zone==='???'?'Unidentified '+(i+1):z.zone==='Unknown'?z.name:z.zone)),hex=make('code','',z.color.toUpperCase())
+ label.append(make('small','',z.name+' · '+z.mode))
+ check.type='checkbox';check.checked=z.on;check.onchange=()=>{z.on=check.checked;rgbState()}
+ check.setAttribute('aria-label','Include '+label.firstChild.textContent);color.setAttribute('aria-label','Color '+label.firstChild.textContent)
+ color.type='color';color.value=z.color;color.oninput=()=>{z.color=color.value;hex.textContent=z.color.toUpperCase()}
+ color.disabled=check.disabled=!z.enabled
+ row.append(check,label,color,hex);$('zones').append(row)
+ });rgbState()
+}
+$('level').value=read('level',60);$('level').oninput=rgbState;rgbState()
+$('paint').onclick=()=>{if(!checked().length)return toast('Check a zone first.');checked().forEach(z=>z.color=pickColors[$('pal').selectedIndex-1]||rei(z));renderLights()}
+$('scan').onclick=async()=>{
+ busy=true;rgbState();$('rgbText').textContent='Scanning…'
+ try{const saved=read('colors',{});zones=(await api('scan')).rows.map(z=>({...z,on:false,color:saved[z.key]||rei(z)}));$('rgbText').textContent=zones.length+' zones found. No changes sent.'}
+ catch(e){zones=[];$('rgbText').textContent=e.message}
+ finally{busy=false;renderLights()}
+}
+$('apply').onclick=async()=>{
+ const v=Number($('level').value),body=Object.fromEntries(checked().map(z=>[z.key,z.color.slice(1).match(/../g).map(h=>Math.round(parseInt(h,16)*v/100).toString(16).padStart(2,'0')).join('')]))
+ busy=true;rgbState()
+ try{const result=await api('apply',body);$('rgbText').textContent='Sent to '+result.sent+' zone(s). Check your lights.';save('level',v);save('colors',Object.fromEntries(zones.map(z=>[z.key,z.color])))}
+ catch(e){$('rgbText').textContent=e.message+' Check the lights and rescan.'}
+ finally{busy=false;rgbState()}
+}
+poll()
+
+async function getPrefs(key='preferences',data={}){
+ try{
+ const info=await api(key,data)
+ $('login').checked=info.login
+ const d=$('display')
+ d.replaceChildren(new Option('Second monitor','secondary'),new Option('Primary monitor','primary'))
+ info.monitors.forEach(m=>d.add(new Option(m.name,m.id)))
+ d.value=info.display;if(!d.value)d.value='secondary'
+ d.disabled=$('login').disabled=false
+ if(key==='login')toast(info.login?'Sunny will start at sign-in.':'Start at sign-in is off.')
+ if(key==='display')toast('Display preference saved.')
+ }catch(e){toast(e.message);if(key==='login')$('login').checked=!$('login').checked}
+}
+$('login').onchange=()=>getPrefs('login',{on:$('login').checked})
+$('move').onclick=()=>getPrefs('display',{target:$('display').value})
+$('screen').onclick=()=>command('fullscreen')
+addEventListener('keydown',e=>{if(e.key==='F11'){e.preventDefault();command('fullscreen')}else if(e.key==='Escape')command('escape')})
+$('motion').value=read('motion','system')
+function motion(){
+ const m=$('motion').value
+ document.body.classList.toggle('quiet',m==='quiet'||(m==='system'&&matchMedia('(prefers-reduced-motion: reduce)').matches))
+}
+$('motion').onchange=()=>{save('motion',$('motion').value);motion()};motion()
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',motion)
+document.addEventListener('visibilitychange',()=>document.body.classList.toggle('sleep',document.hidden))
+let coverRequest=0
+function findCover(key,g){
+ const dialog=$('chooseCover')
+ $('coverQuery').value=g.title
+ $('matches').replaceChildren()
+ $('coverStatus').textContent='Search sends this title to Steam. It only changes the picture.'
+ $('searchCover').onsubmit=async e=>{
+  e.preventDefault()
+  const token=++coverRequest
+  $('matches').replaceChildren()
+  $('coverStatus').textContent='Searching Steam…'
+  try{
+   const {items}=await api('artsearch',{query:$('coverQuery').value.trim()})
+   if(token!==coverRequest)return
+   $('coverStatus').textContent=items.length?'Pick a cover.':'No results. Try a shorter title.'
+   for(const item of items){
+    if(!/^\d+$/.test(item.steamId))continue
+    const b=make('button'),img=make('img')
+    img.alt='';img.referrerPolicy='no-referrer'
+    img.src='https://shared.fastly.steamstatic.com/steam/apps/'+item.steamId+'/library_600x900.jpg'
+    img.onerror=()=>{if(img.src.endsWith('header.jpg')){b.remove();if(!$('matches').childElementCount)$('coverStatus').textContent='No artwork available. Try a local picture.'}else img.src=img.src.replace('library_600x900.jpg','header.jpg')}
+    b.append(img,make('span','',item.title))
+    b.onclick=()=>{
+     if(!img.naturalWidth)return
+     if(!save('coverId/'+key,item.steamId))return
+     resetPhoto(key,renderGames);dialog.close()
+    }
+    $('matches').append(b)
+   }
+  }catch(err){if(token===coverRequest)$('coverStatus').textContent=err.message}
+ }
+ dialog.showModal()
+}
+$('cancelCover').onclick=()=>$('chooseCover').close()
+$('chooseCover').onclose=()=>{coverRequest++;$('matches').replaceChildren()}
+
+const magiTheme=$('magiTheme');
+function setMagiTheme(value){if(!['magi','rei','unit01','unit02','unit03','unit05','unit06','unit08','unit09','unit13','nerv','mass','wille'].includes(value))value='magi';document.body.dataset.magi=value;magiTheme.value=value;save('magiTheme',value);command('browsertheme',{base:getComputedStyle(document.body).getPropertyValue('--base').trim(),surface:getComputedStyle(document.body).getPropertyValue('--surface').trim(),ice:getComputedStyle(document.body).getPropertyValue('--ice').trim()})}
+magiTheme.onchange=()=>setMagiTheme(magiTheme.value);setMagiTheme(read('magiTheme','magi'));

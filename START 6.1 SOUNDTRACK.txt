@@ -1,0 +1,9 @@
+SUNNY OS 6.1 / SOUNDTRACK
+Close 6.0 and extract this package to its own folder. Run Start SunnyOS.cmd.
+
+In RESONANCE, start a song in YouTube Music and select Now Playing.
+Shuffle changes the scene every 15 seconds while playing. It pauses when the player is hidden or the song is paused. Next scene skips ahead. The album cover and playback controls remain separate.
+Change Collection in Settings > Overview background to choose a different pool. The dashboard has its own rotation interval.
+Shuffle each song changes the scene on a new title or artist. Follow dashboard uses the current EVA gallery scene. Album only restores the previous player layout.
+The music scenes appear in Now Playing and Immersive, not inside the YouTube Music website.
+See START 6.0 AWAKENING.txt for artwork credits.

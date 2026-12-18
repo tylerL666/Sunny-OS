@@ -1,0 +1,1 @@
+Extract into a fresh folder. Close previous SunnyOS. Run Start SunnyOS.cmd (same diagnostic launcher as 5.3.4). Settings > Liquid Glass appearance. Native source and integrations unchanged. Windows runtime not tested. Ruby customization and new wallpapers deferred.

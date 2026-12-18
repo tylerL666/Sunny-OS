@@ -1,0 +1,14 @@
+#libArtPanel{padding:16px;border:1px solid #ffffff20;border-radius:16px;margin:14px 0}
+#libArtPanel summary{font-weight:600;cursor:pointer;color:var(--ice)}
+#libArtPanel small{display:block;margin:10px 0;overflow-wrap:anywhere}
+#libArtPanel .libraryRow,#libArtAliases{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0}
+#libArtPanel input[type=text]{min-width:140px;flex:1}
+#libArtPanel button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#libArtResults{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));max-height:385px;overflow:auto}
+#libArtResults button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;justify-content:flex-start;border-radius:14px;height:auto;gap:8px;padding:10px}
+#libArtResults img{width:100%;height:auto;aspect-ratio:1;object-fit:contain;border-radius:8px}
+#libArtResults span{font-size:13px;line-height:1.35}
+#libArtPreview:not([hidden]){display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 0}
+#libArtImage{width:min(220px,50%);border-radius:12px}
+#libArtPreview>div{flex:1;min-width:150px}
+#libArtPanel [hidden]{display:none!important}

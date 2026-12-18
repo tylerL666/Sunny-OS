@@ -1,0 +1,30 @@
+body.nowStage #evaAmbient{display:none}
+body.nowStage main{display:flex;flex-direction:column;min-height:100vh;padding-bottom:0}
+body.nowStage #Media,body.nowStage #cinematic{display:flex;flex:1;flex-direction:column;min-width:0}
+body.nowStage #cinematic .stage{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0;border:0;box-shadow:none;border-radius:0;backdrop-filter:none}
+body.nowStage:not(.immersive) main{padding-inline:0}
+body.nowStage:not(.immersive) :is(header,#musicTabs,#notice){margin-inline:clamp(14px,3vw,54px)}
+body.nowStage.immersive main{padding:0;margin:0}
+body.nowStage.immersive #cinematic .stage{min-height:100vh}
+#cinematic{--tone:var(--tint,var(--accent))}
+#cinematic .stage{--accent:var(--tone);--ice:var(--tint,#bfe6ff)}
+#cinematic #seek{background:linear-gradient(to right,var(--tone) var(--progress),#ffffff30 var(--progress))}
+#cinematic #seek::-webkit-slider-thumb{background:var(--tone);box-shadow:0 0 14px var(--tone)}
+#cinematic #transport button.primary{background:var(--tone);color:#07101c;box-shadow:0 3px 24px color-mix(in srgb,var(--tone) 28%,transparent);transition:background-color .8s,box-shadow .8s}
+#cinematic #transport button:not(.primary),#cinematic #volume button{color:var(--tone);background:#070f1db5;border:1px solid color-mix(in srgb,var(--tone) 25%,transparent)}
+#cinematic #artist,#cinematic .kind,#cinematic .equalizer{color:var(--tone);transition:color .8s}
+#pulseLight{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 38% 62% at 17% 48%,var(--tone),transparent 88%);opacity:0;transition:opacity 65ms linear}
+#cinematic .deck,#cinematic .stageFoot{position:relative}
+#Media :is(#transport,#scrub,.stageFoot,#musicTabs){transition:opacity .4s}
+#Media.resting :is(#transport,#scrub,.stageFoot,#musicTabs){opacity:0;pointer-events:none}
+#Media.resting :is(#transport,#scrub,.stageFoot,#musicTabs):focus-within:has(:focus-visible){opacity:1;pointer-events:auto}
+body.immersive #Media.resting{cursor:none}
+@media(max-height:820px) and (min-width:1161px){
+ body.nowStage #cinematic .stage{padding-block:20px}
+ body.nowStage #cinematic .deck{padding-block:20px}
+ body.nowStage #cinematic .sleeve{max-width:52vh}
+}
+
+#signalMeter,#pulseGain{width:min(42vw,280px);accent-color:var(--ice)}
+#signalMeter{height:18px}
+#pulsePercent{min-width:48px;font-variant-numeric:tabular-nums}

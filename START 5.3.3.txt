@@ -1,0 +1,1 @@
+5.3.3: Higher-resolution cover candidates, normalized metadata matching, album-aware fallback and periodic retry. Windows testing required. Start SunnyOS.vbs.

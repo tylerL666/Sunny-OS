@@ -1,0 +1,1 @@
+Close all SunnyOS windows (including tray instances). Extract to a new folder. Run Start SunnyOS.vbs. Do not launch Sunny.exe (legacy). If compilation fails send Sunny-build.log. Native Discord docking disabled; embedded web Discord restored. Windows testing required.

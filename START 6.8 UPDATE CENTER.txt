@@ -1,0 +1,25 @@
+SUNNY OS 6.8.0   /   UPDATE CENTER   /   Windows x64 beta
+
+First launch
+Close SUNNY. Extract the whole ZIP into a new, writable folder dedicated to SUNNY. Keep 6.7 as a fallback. Run Start SunnyOS.cmd. You need the same Windows .NET Framework compiler, PowerShell and WebView2 runtime used by 6.7. Use this same folder and shortcut from now on.
+
+Open Settings (MAGI core) > Update Center. No publisher is preconfigured. The startup check only runs after connection. The installer asks before restarting. Save your work and leave SUNNY open until it restarts. Playback and Phone Link stop during restart. The updated program keeps the same path. Windows sign-in shortcuts from older folders may need to be toggled off and on once.
+
+Installing a future ZIP
+Get a newer complete release ZIP and the matching 64-character SHA-256 from a trusted source. Keep it zipped. Open Publisher & local updates, paste the checksum, click Install from ZIP and select the file. Confirm only if you trust the publisher. A checksum checks file integrity and cannot establish who sent the file. Older 6.7 packages do not support this workflow.
+
+Updates replace application directories. Keep custom files outside them. Your Windows user profiles and settings under LocalAppData remain separate. Leave at least 1 GB free. The updater builds the replacement first, keeps one previous program snapshot under .sunny-updates and checks it before rollback. Use Roll back to restore it. A failed launch during the first five seconds triggers a restore attempt. If the application will not open, keep the broken folder for recovery and launch your untouched 6.7 copy. Do not interrupt an installation or run two copies at once. A power failure during replacement can require manual recovery. Share only the clean release ZIP.
+
+Connecting a publisher
+Import a trusted publisher.json via Connect publisher. Check the GitHub owner/repository. Choose Stable or Beta. Check for updates reads signed release notes. Startup checks are optional. Remind me later pauses startup checks for 24 hours. Update now downloads the signed manifest again and verifies the ZIP against its SHA-256. Switching channels never forces a downgrade. If a channel is not published yet, checks may show HTTP 404.
+
+For the release owner only
+Use a public GitHub repository for release assets. Do not upload your installed folder, credentials, Apple's signing files, or private.dpapi. Review rights to redistribute artwork, dependencies and other bundled content before publishing. The included publisher helper writes local files only. It does not create a repository, upload a release, or sign an iPhone app.
+
+In Windows PowerShell from the extracted folder, after reviewing the script, replace OWNER/REPO with your repository name and run
+  .\Publisher.ps1 -Repo OWNER/REPO
+Find publisher.json in %LOCALAPPDATA%\SunnyOS\Publisher\Share and import it. Distribute this PUBLIC file through a trusted channel. The private signing key is protected with Windows DPAPI under the current user. Continue signing on that machine and account. Losing the key requires a new trusted publisher file on every PC.
+
+For each release, supply a clean release ZIP with a higher numeric VERSION such as 6.8.1 in its root, including a compatible updater and launcher. Example
+  .\Publisher.ps1 -Repo OWNER/REPO -Channel stable -Zip .\SunnyOS.zip -Notes "Describe changes here."
+Upload the same ZIP named SunnyOS.zip to a GitHub release tagged v6.8.1 (match VERSION). On a separate release tagged updates, upload stable.json and stable.sig from Share, replacing the old pair together. Use -Channel beta for beta.json and beta.sig. This scheme requires a mutable updates release. Do not change the ZIP after signing. Test on a spare installation before distributing.

@@ -1,0 +1,13 @@
+#upCenter{border:1px solid color-mix(in srgb,var(--ice) 28%,transparent);background:linear-gradient(115deg,color-mix(in srgb,var(--ice) 9%,#101520),#0c101aea)}
+#upCenter [hidden]{display:none!important}
+#upCenter .upHead,#upCenter .upRow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#upCenter .upHead{justify-content:space-between}
+#upCenter h3{margin:0}
+#upVersion{color:var(--ice);font-weight:600}
+#upCenter p{font-size:14px;line-height:1.5;margin:12px 0}
+#upCenter label{display:flex;gap:8px;align-items:center;font-size:14px}
+#upCenter input[type=checkbox]{width:17px;height:17px;accent-color:var(--ice)}
+#upCenter summary{cursor:pointer;padding:10px 0;color:var(--ice)}
+#upCenter details{border-top:1px solid #ffffff20;margin-top:12px}
+#upHash{flex:1;min-width:180px}
+#upNotes{white-space:pre-wrap;max-height:180px;overflow:auto;padding:16px;background:#0003;border-radius:12px;margin-bottom:14px;overflow-wrap:anywhere}

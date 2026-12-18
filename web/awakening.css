@@ -1,0 +1,69 @@
+#hero:after{content:'AWAKENING  /  06.0   ·   ' attr(data-unit)}
+#heroArt,#evaAmbient{overflow:hidden}
+.awakeLayer,.awakeBase{position:absolute;inset:0;width:100%;height:100%}
+.awakeBase{object-fit:cover;object-position:73% 49%}
+.panorama .awakeBase{object-position:94% 28%}
+#heroArt .panorama .awakeBase{object-position:94% 19%}
+.awakePrint{position:absolute;right:8%;top:5%;height:90%;max-width:43%;object-fit:contain;border-radius:9px;box-shadow:0 0 0 1px #ffffff40,0 12px 36px #0206168c}
+#evaAmbient .awakePrint{height:84%;top:8%;right:5%;max-width:52%}
+body:not(.quiet) #heroArt .awakeBase{animation:floatScene 28s ease-in-out alternate infinite}
+@keyframes floatScene{from{transform:scale(1)}to{transform:scale(1.035) translateX(-.55%)}}
+.sleep #heroArt .awakeBase{animation-play-state:paused!important}
+#galleryPreview h4{grid-column:1/-1;margin:18px 0 3px;color:var(--ice)}
+#galleryPreview button{min-width:0;justify-content:flex-start;white-space:normal;font-size:13px}
+#galleryPreview img.portraitPreview{background:#04091488;aspect-ratio:4/5;object-fit:contain}
+#artViewer{width:min(94vw,1700px);max-width:96vw;max-height:96vh;background:#080f1d;color:#ecf6ff;border:1px solid #a3dcff40;border-radius:20px;padding:16px}
+#artViewer::backdrop{background:#020610ed}
+#artLarge{display:block;width:100%;height:75vh;object-fit:contain;margin-bottom:12px}
+#artViewer .line{flex-wrap:wrap;gap:10px}
+#artName{text-align:center}
+.finalIntro.dawn{animation:dawnExit 2.3s both;justify-items:center;gap:14px;background:radial-gradient(ellipse at center,#12344f,#061220 45%,#020711);color:#e9faff}
+.dawn svg{width:clamp(126px,12vw,225px);height:auto;filter:drop-shadow(0 0 22px #74cfff75);animation:dawnRise 1.15s both}
+.dawn svg circle{transform-origin:center;animation:dawnOrbit 2.3s cubic-bezier(.19,.76,.25,1) both}
+.dawn strong{font-size:clamp(28px,3vw,54px);letter-spacing:.2em;margin-right:-.2em;animation:dawnRise .8s .25s both}
+.dawn small{font:13px var(--mono);letter-spacing:.24em;color:#9cddff;animation:dawnRise .65s .52s both}
+@keyframes dawnExit{0%,73%{opacity:1}100%{opacity:0}}
+@keyframes dawnOrbit{from{transform:rotate(-225deg);stroke-dashoffset:180}to{transform:rotate(0);stroke-dashoffset:0}}
+@keyframes dawnRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#hero:after{content:'MIRROR  /  06.7   ·   ' attr(data-unit)}
+#musicPrefs{margin-bottom:16px}
+#musicPrefs .option{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#musicPrefs .option>:first-child{margin-right:auto}
+#musicPrefs select{max-width:100%;min-width:0}
+#musicPrefs .artActions{margin:0;flex-wrap:wrap}
+#musicPrefs summary{cursor:pointer;color:var(--ice);padding:12px 0}
+#musicPrefs details small{display:block}
+#sceneHost,.musicScene,.musicSky,.sceneWash,.musicScene:after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#sceneHost{z-index:-1;overflow:hidden;container-type:size}
+.musicScene{overflow:hidden;background:#080e1d}
+.sceneWash{object-fit:cover;filter:blur(44px) saturate(1.45);transform:scale(1.18);opacity:.69}
+.musicSky{object-fit:cover;object-position:94% 35%;mask-image:linear-gradient(90deg,transparent 8%,black 78%)}
+.verticalArt .musicSky{left:auto;width:44%;width:clamp(34%,calc(100cqh * var(--artRatio)),50%);object-position:50% 32%;mask-image:linear-gradient(90deg,transparent,black 35%)}
+.musicScene:after{content:'';background:linear-gradient(90deg,#050a15a8,#060b16c7 36%,#060b16bc 56%,#060b168a 65%,transparent 78%),linear-gradient(#04081522,transparent 21%,transparent 72%,#04091685)}
+.withScene #ambientArt{opacity:0}
+.withScene .stage{display:flex;flex-direction:column;justify-content:center}
+.withScene .deck{grid-template-columns:minmax(0,26%) minmax(0,36%);gap:4%;padding:clamp(26px,5vh,70px) 0}
+.withScene .sleeve{width:100%;margin:0}
+.withScene .trackInfo{color:#f4f8ff;text-shadow:0 1px 8px #03071288}
+.withScene #songTitle{font-size:clamp(24px,2.7vw,54px)}
+.withScene #album{color:#d8e1ee}
+.withScene #transport{gap:clamp(8px,1vw,20px);flex-wrap:wrap}
+.withScene .stageFoot{width:66%;border:0;padding:0;gap:14px}
+.stageFoot .line{flex-wrap:wrap}
+.stageFoot button{background:#0b1220a6;border:1px solid #ffffff29;color:#eff5ff}
+.stageFoot button:hover{background:#213248}
+body:not(.quiet) .withScene .musicSky{animation:sceneBreathe 18s ease-in-out infinite alternate;transform-origin:85% 40%}
+@keyframes sceneBreathe{from{transform:scale(1)}to{transform:scale(1.025)}}
+body:not(.quiet) .withScene:not(.scenePlaying) .musicSky,body.sleep .withScene .musicSky{animation-play-state:paused}
+@media(max-width:1160px){
+ .withScene .deck{display:grid;grid-template-columns:minmax(0,57%);gap:18px;padding:24px 0}
+ .withScene .sleeve{width:min(55%,210px)}
+ .withScene .stageFoot{width:60%}
+}
+@media(max-width:650px){
+ .withScene .deck{grid-template-columns:100%}
+ .withScene .sleeve{width:42%}
+ .withScene .stageFoot{width:100%}
+ .verticalArt .musicSky{width:64%;height:56%;mask-image:linear-gradient(90deg,transparent,black 45%),linear-gradient(black 42%,transparent);mask-composite:intersect}
+ .musicScene:after{background:linear-gradient(#04091440,transparent 15%,#040914dd 42%)}
+}

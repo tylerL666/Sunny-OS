@@ -1,0 +1,215 @@
+"""Local artwork index, bounded JPEG cache and corroborated artist-name lookup."""
+import base64,contextlib,json,os,re,secrets,sqlite3,threading,time,unicodedata,urllib.parse,urllib.request
+from pathlib import Path
+DB=Path(os.environ.get('LOCALAPPDATA',Path.home()))/'SunnyOS'/'Rei'/'AlbumArt.sqlite3'
+OPTIONS={}
+GUARD=threading.Lock()
+LAST_MB=0
+RECENT=[]
+def valid(ok,why):
+    if not ok:raise ValueError(why)
+def clean(s):
+    return ' '.join(str(s or '').strip().split())[:180]
+def norm(s):
+    return ''.join(c for c in unicodedata.normalize('NFKD',clean(s)).casefold() if c.isalnum())
+def artist(s):
+    return re.sub(r'\s*[-–—]\s*Topic$|\s*VEVO$','',clean(s),flags=re.I).strip()
+def key(s):
+    return norm(artist(s).replace('$','s').replace('&',' and '))
+def track_text(s):
+    return re.sub(r'\s*[\[(](?:(?:official |hd )*(?:audio|music video|video|lyric video|lyrics|visualizer)|(?:feat\.?|ft\.?)\s+[^\])]+)[\])]','',clean(s),flags=re.I).strip()
+def title(s):return norm(track_text(s))
+def album(s):
+    return norm(re.sub(r'\s+[-–]\s+(?:single|ep)$','',clean(s),flags=re.I))
+@contextlib.contextmanager
+def db():
+    DB.parent.mkdir(parents=True,exist_ok=True)
+    con=sqlite3.connect(DB,timeout=2)
+    try:
+        with con:
+            con.executescript("""
+            CREATE TABLE IF NOT EXISTS names(id TEXT PRIMARY KEY, label TEXT, target TEXT);
+            CREATE TABLE IF NOT EXISTS memo(id TEXT PRIMARY KEY, until REAL, body TEXT);
+            CREATE TABLE IF NOT EXISTS covers(id TEXT PRIMARY KEY, artist TEXT, album TEXT, data BLOB, used REAL);
+            CREATE TABLE IF NOT EXISTS prefs(id TEXT PRIMARY KEY, value INTEGER);
+            """)
+            yield con
+    finally:con.close()
+def memo(k):
+    with db() as c:
+        row=c.execute('SELECT body FROM memo WHERE id=? AND until>?',(k,time.time())).fetchone()
+    return json.loads(row[0]) if row else None
+def remember(k,x,ttl):
+    with db() as c:
+        c.execute('DELETE FROM memo WHERE until<=?',(time.time(),))
+        c.execute('INSERT OR REPLACE INTO memo VALUES(?,?,?)',(k,time.time()+ttl,json.dumps(x,ensure_ascii=False)))
+        c.execute('DELETE FROM memo WHERE id IN (SELECT id FROM memo ORDER BY until DESC LIMIT -1 OFFSET 600)')
+def options():
+    with db() as c:
+        rows=c.execute('SELECT label,target FROM names ORDER BY label').fetchall()
+        setting=c.execute("SELECT value FROM prefs WHERE id='mb'").fetchone()
+        n,size=c.execute('SELECT count(*),coalesce(sum(length(data)),0) FROM covers').fetchone()
+    return dict(names=rows,mb=not setting or bool(setting[0]),count=n,mbUsed=round(size/1048576,1))
+def aliases(s,settings):
+    original=artist(s)
+    names=[original]
+    for source,target in settings['names']+[('Lady Antebellum','Lady A')]:
+        if key(source)==key(original):names.insert(0,target)
+        if key(target)==key(original):names.append(source)
+    return list(dict.fromkeys(names))
+def fetch(url,deadline,limit):
+    remaining=deadline-time.monotonic()
+    if remaining<.25:raise TimeoutError()
+    req=urllib.request.Request(url,headers={'User-Agent':'SunnyOS-Desktop/6.8.8 (personal Windows music player)'})
+    with urllib.request.urlopen(req,timeout=min(3,remaining)) as res:
+        valid(res.url.startswith('https://'),'Insecure redirect')
+        data=res.read(limit+1)
+    valid(len(data)<=limit,'Response too large')
+    return data
+def variants(name,deadline):
+    global LAST_MB
+    if len(key(name))<3:return []
+    k='mb:'+key(name)
+    old=memo(k)
+    if old is not None:return old
+    with GUARD:
+        if time.monotonic()-LAST_MB<1.1:return []
+        LAST_MB=time.monotonic()
+    q=urllib.parse.urlencode(dict(query='"'+re.sub(r'["\\]',' ',name)+'"',fmt='json',limit=12))
+    rows=json.loads(fetch('https://musicbrainz.org/ws/2/artist/?'+q,deadline,800000)).get('artists',[])
+    matches=[]
+    for r in rows:
+        names=[clean(r.get('name'))]+[clean(a.get('name')) for a in r.get('aliases',[]) if a.get('type') in (None,'Artist name')]
+        if key(name) in {key(v) for v in names} and int(r.get('score',0))>=90:
+            matches.append([v for v in names if len(key(v))>=3])
+    # Never silently merge different artists that share an alias.
+    result=list(dict.fromkeys(matches[0]))[:12] if len(matches)==1 else []
+    remember(k,result,604800 if result else 86400)
+    return result
+def trusted(url):
+    u=urllib.parse.urlsplit(url)
+    return u.scheme=='https' and (u.hostname or '').endswith('.mzstatic.com') and not u.username and not u.password and not u.port
+def search(who,term,entity,deadline):
+    q=urllib.parse.urlencode(dict(entity=entity,term=clean(who+' '+term),limit=40))
+    cached=memo(q)
+    if cached is not None:return cached
+    with GUARD:
+        now=time.monotonic()
+        RECENT[:]=[stamp for stamp in RECENT if now-stamp<60]
+        valid(len(RECENT)<18,'Catalog busy. Retry in a minute.')
+        RECENT.append(now)
+    raw=json.loads(fetch('https://itunes.apple.com/search?'+q,deadline,1200000))
+    items=[]
+    for r in raw.get('results',[]):
+        url=r.get('artworkUrl100') or ''
+        if not trusted(url):continue
+        items.append(dict(artist=clean(r.get('artistName')),album=clean(r.get('collectionName')),title=clean(r.get('trackName')),url=url))
+    remember(q,items,43200 if items else 600)
+    return items
+def credits(s):
+    return sorted(key(x) for x in re.split(r'\s*(?:&|,|\band\b|\bfeat\.?|\bft\.?|\bfeaturing\b)\s*',s,flags=re.I) if key(x))
+def choices(who,track,release,manual,deadline,settings):
+    names=aliases(who,settings)
+    track=track_text(track)
+    if not manual:
+        lead=re.split(r'\s+(?:feat\.?|ft\.?|featuring)\s+',artist(who),flags=re.I)[0]
+        if lead!=artist(who) and album(release):names+=aliases(lead,settings)
+    results=[];seen=set();issues=[]
+    def gather(name,term,entity):
+        try:rows=search(name,term,entity,deadline)
+        except Exception as ex:
+            issues.append(str(ex) if isinstance(ex,ValueError) else 'Catalog unavailable');return
+        accepted={key(a) for a in names}
+        for row in rows:
+            if row['url'] in seen:continue
+            if not manual:
+                if key(row['artist']) not in accepted and not any(credits(row['artist'])==credits(a) for a in names):continue
+                if entity=='song' and title(row['title'])!=title(track):continue
+                if album(release) and album(row['album'])!=album(release):continue
+                if entity=='album' and not album(release):continue
+            seen.add(row['url']);results.append(dict(row,via=entity))
+    for name in list(dict.fromkeys(names))[:2]:
+        if not manual or track:gather(name,track,'song')
+        if not results and (manual or album(release)):gather(name,release,'album')
+        if results:break
+    if settings['mb'] and (not results or manual):
+        try:extra=variants(artist(who),deadline)
+        except Exception:extra=[]
+        old=set(names);names.extend(n for n in extra if n not in old)
+        for name in list(dict.fromkeys(names))[:5]:
+            if name in old and (not extra or manual):continue
+            if not manual or track:gather(name,track,'song')
+            if (manual or album(release)) and (manual or not results):gather(name,release,'album')
+            if results and not manual:break
+            if len(results)>=48 or time.monotonic()>=deadline-1:break
+    if issues and not results:raise ValueError(issues[0])
+    return results,list(dict.fromkeys(names))
+def encoded(data,via,who,release):
+    return dict(url='data:image/jpeg;base64,'+base64.b64encode(data).decode('ascii'),via=via,match=who,release=release)
+def download(row,deadline):
+    valid(trusted(row['url']),'Invalid artwork source')
+    u=urllib.parse.urlsplit(row['url'])
+    for size in (1600,1200,600):
+        path=re.sub(r'/\d+x\d+[^/]*\.(?:jpg|png)$',f'/{size}x{size}bb.jpg',u.path)
+        if path==u.path:continue
+        try:
+            data=fetch(u._replace(path=path).geturl(),deadline,4000000)
+            if data.startswith(b'\xff\xd8\xff'):return data
+        except Exception:pass
+    return None
+def lookup(d):
+    op=d.get('op','auto');who=artist(d.get('artist'));song=clean(d.get('title'));release=clean(d.get('album'))
+    deadline=time.monotonic()+10
+    if op in ('save','remove','pref'):
+        with db() as c:
+            if op=='pref':c.execute("INSERT OR REPLACE INTO prefs VALUES('mb',?)",(int(bool(d.get('enabled'))),))
+            else:
+                valid(key(who),'Enter the artist name.')
+                if op=='save':
+                    target=artist(d.get('target'))
+                    valid(key(target) and key(target)!=key(who),'Use a different catalog name.')
+                    c.execute('INSERT OR REPLACE INTO names VALUES(?,?,?)',(key(who),who,target))
+                else:c.execute('DELETE FROM names WHERE id=?',(key(who),))
+                c.execute('DELETE FROM covers WHERE id LIKE ?',(key(who)+'|%',))
+        return options()
+    if op=='info':return options()
+    if op=='pick':
+        with GUARD:row=OPTIONS.get(d.get('token',''))
+        valid(row,'Search again to refresh artwork choices.')
+        data=download(row,deadline);valid(data,'Larger image unavailable. Choose another release.')
+        return encoded(data,'manual',row['artist'],row['album'])
+    valid(key(who),'Enter an artist name.')
+    settings=options()
+    if op=='browse':
+        rows,names=choices(who,song,release,True,deadline,settings)
+        # A direct and an alias search can each return dozens of items.
+        # Mix artists into the first page so alternatives are reachable.
+        buckets={}
+        for item in rows:buckets.setdefault(item['artist'],[]).append(item)
+        rows=[bucket[i] for i in range(max(map(len,buckets.values()),default=0)) for bucket in buckets.values() if i<len(bucket)]
+        public=[]
+        with GUARD:
+            for row in rows[:24]:
+                token=secrets.token_hex(12);OPTIONS[token]=row
+                public.append(dict(row,token=token))
+            while len(OPTIONS)>100:OPTIONS.pop(next(iter(OPTIONS)))
+        return dict(items=public,names=names)
+    valid(op=='auto' and title(song),'Missing track details')
+    ident=key(who)+'|'+('album:'+album(release) if album(release) else 'song:'+title(song))
+    with db() as c:
+        hit=c.execute('SELECT artist,album,data FROM covers WHERE id=?',(ident,)).fetchone()
+        if hit:
+            c.execute('UPDATE covers SET used=? WHERE id=?',(time.time(),ident))
+            return encoded(hit[2],'database',hit[0],hit[1])
+    rows,names=choices(who,song,release,False,deadline,settings)
+    for row in rows[:3]:
+        data=download(row,deadline)
+        if not data:continue
+        try:
+            with db() as c:
+                c.execute('INSERT OR REPLACE INTO covers VALUES(?,?,?,?,?)',(ident,row['artist'],row['album'],data,time.time()))
+                while c.execute('SELECT sum(length(data)) FROM covers').fetchone()[0]>100*1024**2:
+                    c.execute('DELETE FROM covers WHERE id=(SELECT id FROM covers ORDER BY used LIMIT 1)')
+        except sqlite3.Error:pass
+        return encoded(data,row['via'],row['artist'],row['album'])
+    return dict(reason='No verified cover · try Artwork library')

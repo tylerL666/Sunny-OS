@@ -1,0 +1,4 @@
+MAGI 5.1 development preview
+Run Build browser update.cmd, then Sunny-Browser.exe. Close previous Sunny instances first.
+New: music-category search, COMMS embedded official Discord with optional theme styling, LINK opens Windows Phone Link, cross-page media shortcut.
+Discord login/voice, Windows build, YouTube playback and Phone Link have not been tested on Windows. AirPlay receiver, phone remote control, installer and persistent playback controls across native panes are not implemented. Keep the prior ZIP. No API key bundled.

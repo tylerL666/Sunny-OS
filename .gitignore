@@ -1,0 +1,45 @@
+
+# ==========================================
+# SUNNY-OS - GIT IGNORE
+# ==========================================
+
+# Dependencies
+node_modules/
+vendor/
+
+# Build output
+dist/
+build/
+release/
+out/
+
+# Build intermediates
+bin/
+obj/
+.vs/
+
+# Temporary files
+*.log
+*.tmp
+.cache/
+temp/
+
+# Secrets and credentials
+.env
+.env.*
+secrets.json
+*.pfx
+*.p12
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor files
+.vscode/
+.idea/
+
+# ==========================================
+# END
+# ==========================================

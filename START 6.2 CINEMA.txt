@@ -1,0 +1,7 @@
+SUNNY OS 6.2 / CINEMA
+Close SUNNY, extract into a new folder, and run Start SunnyOS.cmd.
+Start a track in YouTube Music and select Now Playing. Immersive hides navigation. Escape exits immersive mode.
+Settings > Now Playing contains the background mode, Next scene & view, playback source, refresh, and album cover controls. Expand Playback details there for image resolution and source.
+The default music shuffle runs every 15 seconds during playback. The dashboard rotation remains independent. Select Album only to turn off music scenes.
+Portrait scenes use a soft full-frame color wash from the illustration plus a sharp right-aligned crop. Some edges may fall outside the screen. See the original composition in the dashboard gallery viewer.
+No new artwork files or changes to Windows playback in this release.

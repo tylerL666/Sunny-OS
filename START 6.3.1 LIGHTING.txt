@@ -1,0 +1,5 @@
+Close SUNNY, extract the whole ZIP to a new folder and run Start SunnyOS.cmd.
+The glow now emphasizes changes in output level. It uses the default Windows multimedia device, including other apps. A steady signal will settle to a dim glow.
+While a song is playing, open Settings > Now Playing. The meter shows the live Windows output. Raise Glow strength if the meter moves but the effect is too subtle. If the meter stays empty, check that YouTube Music is routed to the Windows default output and reduced motion is off. The meter is active while these settings are open or the player is visible during playback.
+The on-screen effect does not change physical RGB hardware.
+Tested with simulated readings. Live Windows response is unverified.

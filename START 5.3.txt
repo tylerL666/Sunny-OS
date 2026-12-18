@@ -1,0 +1,5 @@
+SUNNYOS MAGI 5.3 — FINAL IMPACT / experimental preview
+Extract the entire archive into a new folder. Close SunnyOS. Run Build browser update.cmd, then Sunny-Browser.exe. Keep your working 5.2 backup.
+COMMS: the tested web mode remains default. Open the installed Discord desktop app, then use Desktop Discord in the COMMS toolbar to try experimental native docking. Confirm the prompt. Switching modules or closing Sunny restores the Discord window; if docking fails, use web mode. A crash may require restarting Discord. No Discord files are modified.
+Settings: gallery rotation, startup animation, six existing cinematic scenes exposed in the gallery, and the eight original abstract wallpapers. Alt+Space in the dashboard opens the command palette. Reduced motion remains supported.
+Not implemented: music-reactive RGB, full installer, additional downloaded artwork, advanced native Discord voice testing. Windows build and runtime are untested here.

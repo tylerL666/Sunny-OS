@@ -1,0 +1,7 @@
+SUNNYOS MAGI 5.2 — Unified integration test
+Extract the entire archive to a new folder. Close all previous SunnyOS windows.
+Run Build browser update.cmd, then launch Sunny-Browser.exe (NOT Sunny.exe, which is the previous binary).
+Requires Windows and Microsoft Edge WebView2 Runtime. Existing local WebView2 profiles are reused.
+Resonance opens official YouTube Music directly; no API key. Comms opens Discord and Sunny AI opens ChatGPT in the same main window. Nexus is an HTTPS browser. The top navigation switches between retained views; MAGI returns to the dashboard. Closing a service stops its session; switching does not intentionally reload it. Native/EVA toggles the service styling. Media buttons use Windows global media controls and may target another active player.
+LINK is removed from navigation and UI. Existing RGB, games, artwork, telemetry and Ruby are retained.
+Test: build, login, music search/playback, switch to Discord and ChatGPT while playing, return to music, test theme and controls, Nexus, RGB, fullscreen. Authentication popups may still be separate; provider restrictions, voice, background playback and styling are not verified on Windows. No API key is needed or bundled. Keep your old build.

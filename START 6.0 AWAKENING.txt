@@ -1,0 +1,16 @@
+SUNNY OS 6.0   /   AWAKENING
+Close your older copy, extract this ZIP into a separate folder and run Start SunnyOS.cmd on Windows x64. Keep the entire folder together. The launcher compiles the updated WebView2 shell locally. Keep your working copy for rollback.
+
+Settings > Overview background
+• Rotate artwork defaults to 30 seconds. Existing saved preferences and custom banners take priority. To start the new mix, select Newtype + widescreen + 4K, check Rotate artwork and choose Next artwork.
+• Turn rotation off to pin the current selection. With rotation off, Follow EVA theme restores your theme art. Import download uses the current theme and mode and pauses rotation.
+• View full art opens a viewer with previous and next controls. Escape closes it. The timer pauses while viewing and when the app is hidden.
+• Reduced motion disables startup, drift and fades. Uncheck Rotate artwork to also disable changes.
+
+Artwork credits
+54 illustrations rendered from the supplied Newtype 100% Collection – Neon Genesis Evangelion PDF. Numbers indicate PDF pages. Some margins were cropped. Scan quality varies. Suit markings and incidental details remain. For personal use.
+Three AI-assisted widescreen adaptations of pages 29, 33 and 71 are labeled separately. These are reinterpretations, not official widescreen releases.
+Six SUNNY originals are 3840 × 2160 PNGs. All images are under web/eva. The original gallery is included.
+Official wallpapers open inside SUNNY at https://www.evangelion.jp/news/web_screen/ for personal download. Site downloads are not bundled.
+
+Validation used a simulated browser DOM. Windows launch, native browser integration and animation performance need Windows testing.

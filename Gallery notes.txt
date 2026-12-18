@@ -1,0 +1,2 @@
+Eight original vector backgrounds, not official Evangelion artwork. Select in Settings > Overview background > Gallery. Follow EVA theme restores existing artwork. Existing imported artwork is retained. Official wallpaper source for personal downloads: https://rog.asus.com/wallpapers/crossover/
+Windows runtime not tested. Native Discord unchanged.

@@ -1,0 +1,1 @@
+5.5 Final Polish: extract into a new folder and run Start SunnyOS.cmd. Embedded WebView2 status previews disabled; Ruby portrait upload/reset and crop in Settings; wallpaper gallery shortcut in SYNC. Existing artwork and launcher retained. Windows compilation and live services not tested.

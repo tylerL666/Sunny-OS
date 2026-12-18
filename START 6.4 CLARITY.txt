@@ -1,0 +1,12 @@
+SUNNY OS 6.4 / CLARITY
+Exit your previous copy. Extract this whole ZIP into a separate folder and launch Start SunnyOS.cmd. Keep 6.3.1 as a backup.
+
+Settings > Overview background > Enhanced artwork
+On launch, SUNNY prepares enhanced local copies one at a time. You can play music immediately. A scene already on screen will use its enhanced version the next time it loads. The status counts 80 files, including 6 classic theme files outside the gallery. Turning enhancement off returns to the originals. Clear enhanced copies frees the local cache without removing your custom art. If storage or processing fails, originals remain available.
+
+The 88 gallery entries include 54 Newtype page illustrations, 9 AI widescreen adaptations, 5 pilot portraits, 6 classic scenes, 6 native 4K designs, and 8 scalable vectors. Choose Widescreen adaptations in Collection to see just the nine landscapes. The default mix has 69 entries. Music still shuffles every 15 seconds during playback.
+
+The six new AI adaptations are based on pages 6, 18, 28, 42, 70 and 75 of your Newtype PDF. The original scans stay untouched. AI interpretations may differ from the printed art. For personal use. See START 6.0 AWAKENING.txt for original credits.
+
+Source PNGs for AI landscapes are 1672 x 941. SUNNY resamples 16:9 artwork to 3840 x 2160 and other artwork to 2160 pixels tall at its original proportions. This is interpolation with limited sharpening, not native 4K or recovery of missing detail. Existing 4K images and vectors bypass the upscaler. Album covers and imported artwork are unchanged.
+Tests used simulated browser and audio events. Windows WebView2 rendering and first-run processing require live Windows validation.

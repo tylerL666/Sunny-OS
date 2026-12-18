@@ -44,7 +44,10 @@ function Get-SunnyRelease {
     param([string]$Tag)
     for ($page = 1; ; $page++) {
         $raw = Invoke-SunnyGh @('api', "repos/$Repo/releases?per_page=100&page=$page")
-        $items = @(($raw -join "`n") | ConvertFrom-Json)
+        # Windows PowerShell 5.1 emits JSON arrays as one pipeline object.
+        # Assign first, then enumerate releases individually.
+        $parsed = ($raw -join "`n") | ConvertFrom-Json
+        $items = @($parsed)
         $match = @($items | Where-Object { $_.tag_name -ceq $Tag })
         if ($match.Count -gt 1) { throw "Duplicate releases for $Tag." }
         if ($match.Count -eq 1) { return $match[0] }

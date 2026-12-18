@@ -28,6 +28,8 @@ function artNorm(s){return String(s||'').normalize('NFKC').toLowerCase().replace
 function albumKey(t){return 'album/'+JSON.stringify([t.artist,t.album||t.title])}
 let shown='',shownIdentity='',pendingClear,featuredImage
 const coverMemory=new Map()
+const lookupGate=SunnyArtPolicy.createLookupGate();
+clearGeneratedArt(['hd-v3/']).catch(()=>{});
 function applyCover(url,img){
  clearTimeout(pendingClear)
  shownIdentity=coverIdentity
@@ -53,9 +55,13 @@ function applyCover(url,img){
 }
 let bestSource=''
 let coverIdentity='',bestCover='',bestQuality=0
-async function refreshCover(){
+const coverTrackIdentity=t=>t?JSON.stringify([t.id,t.artist,t.album,t.title]):'';
+function refreshCover(force=false){
+ return lookupGate.run(coverTrackIdentity(track),refreshCoverOnce,force===true);
+}
+async function refreshCoverOnce(){
  lastArtRetry=performance.now();const version=++artVersion,t=track
- const identity=t?JSON.stringify([t.id,t.artist,t.album,t.title]):''
+ const identity=coverTrackIdentity(t)
  clearTimeout(pendingClear)
  customURL=''
  if(identity!==coverIdentity){coverIdentity=identity;bestCover='';bestQuality=0;bestSource=''}
@@ -78,7 +84,7 @@ async function refreshCover(){
  }
  let origin=bestSource||'No cover', errors=[]
  function report(){if(version===artVersion)$('artInfo').textContent=origin+' · Target 1600 px'+(bestQuality<720&&errors.length?' · '+[...new Set(errors)].join(' / '):'')}
- async function consider(url,cache=false,label='Windows'){
+ async function consider(url,label='Windows'){
   if(!url||version!==artVersion||bestQuality>=1600||url===bestCover)return
   const probe=new Image();probe.referrerPolicy='no-referrer';probe.src=url
   try{await Promise.race([probe.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),3500))])}catch{errors.push(label+' unavailable');return}
@@ -87,8 +93,7 @@ async function refreshCover(){
   if(quality>bestQuality){bestQuality=quality;bestCover=url;bestSource=origin=label;applyCover(url,probe);report()
    if(quality>=600){
     coverMemory.delete(key);coverMemory.set(key,{url,probe})
-    if(coverMemory.size>4)coverMemory.delete(coverMemory.keys().next().value)
-    if(cache||url.startsWith('https://'))imageStore(key,url).catch(()=>{})
+    if(coverMemory.size>3)coverMemory.delete(coverMemory.keys().next().value)
    }}
  }
  const warm=coverMemory.get(key)
@@ -97,14 +102,12 @@ async function refreshCover(){
   bestSource=origin='Recent cover';applyCover(warm.url,warm.probe)
  }
  const thumb=consider(rawArt)
- const cached=await imageStore(key).catch(()=>null)
- if(version!==artVersion)return
- const local=typeof cached==='string'&&/^(data:image\/|https:\/\/(lh[3-6]\.(googleusercontent|ggpht)\.com|i\.ytimg\.com)\/)/.test(cached)?consider(cached,false,'Cached cover'):Promise.resolve()
  report()
  if(version!==artVersion||bestQuality>=1600)return
  const meta=t.id==='embedded'?t:await api('ytart').catch(()=>({}))
  if(version!==artVersion)return
- const urls=artNorm(meta.title)===artNorm(t.title)&&(!meta.artist||!t.artist||artNorm(meta.artist)===artNorm(t.artist))?meta.urls||[]:[]
+ const urls=artNorm(meta.title)===artNorm(t.title)&&(!meta.artist||!t.artist||artNorm(meta.artist)===artNorm(t.artist))?[...(meta.urls||[])]:[]
+ if(/^https:\/\//.test(rawArt))urls.push(rawArt)
  const choices=new Set()
  for(const src of urls){
   let u;try{u=new URL(src)}catch{continue}
@@ -124,7 +127,7 @@ async function refreshCover(){
  const player=async()=>{
   for(let i=0;i<urlsToTry.length;i+=3){
    if(version!==artVersion||bestQuality>=1600)break
-   await Promise.all(urlsToTry.slice(i,i+3).map(url=>consider(url,false,'YouTube Music')))
+   await Promise.all(urlsToTry.slice(i,i+3).map(url=>consider(url,'YouTube Music')))
   }
  }
  const catalog=async()=>{
@@ -133,15 +136,15 @@ async function refreshCover(){
   if(version!==artVersion||bestQuality>=1600)return
   try{
    const result=await api('music',{cmd:'albumart',title:t.title,artist:t.artist,album:t.album})
-   if(result.url)await consider(result.url,false,(result.via==='database'?'Artwork library':result.via==='album'?'Apple album':'Apple track')+(result.match?' · '+result.match:''))
+   if(result.url)await consider(result.url,(['database','memory'].includes(result.via)?'Recent HD cover':result.via==='album'?'Apple album':'Apple track')+(result.match?' · '+result.match:''))
    else errors.push(result.reason||'No catalog match')
   }catch{errors.push('Catalog unavailable')}
  }
- await Promise.allSettled([thumb,local,player(),catalog()])
+ await Promise.allSettled([thumb,player(),catalog()])
  report()
 }
-$('pickAlbum').onclick=()=>{if(track)choosePhoto(albumKey(track),refreshCover)}
-$('clearAlbum').onclick=()=>{if(track)resetPhoto(albumKey(track),refreshCover)}
+$('pickAlbum').onclick=()=>{if(track)choosePhoto(albumKey(track),()=>refreshCover(true))}
+$('clearAlbum').onclick=()=>{if(track)resetPhoto(albumKey(track),()=>refreshCover(true))}
 $('externalMusic').onclick=()=>command('ytmusic',siteTheme())
 function drawMusic(data,problem=''){
  const sources=data.sources||[],t=data.track
@@ -160,8 +163,10 @@ function drawMusic(data,problem=''){
  track=t||null;stamp=performance.now()
  window.sunnyScene?.(track)
  if(changed&&t?.id==='embedded'&&t.art===undefined)artKey=''
+ const oldRaw=rawArt;
  if(changed||!track||t.art!==undefined){artKey=t?.artKey||'';rawArt=t?.art||''}
- if(changed||(t?.art!==undefined&&!customURL&&bestQuality<600)||(!bestQuality&&t?.urls?.length&&performance.now()-lastArtRetry>10000))refreshCover();else if(track&&!customURL&&performance.now()-lastArtRetry>60000&&(!$('artResolution').textContent.includes('HD ARTWORK'))){lastArtRetry=performance.now();refreshCover()}
+ const retry=SunnyArtPolicy.shouldLookup({changed,hasTrack:!!track,custom:!!customURL,quality:bestQuality,elapsed:performance.now()-lastArtRetry,newArtwork:oldRaw!==rawArt});
+ if(retry)refreshCover();
  const off=!$('listen').checked
  document.body.classList.toggle('playing',!!t?.playing)
  textOf('mediaState',t?(t.playing?'NOW PLAYING':'PAUSED')+'   /   '+t.name.toUpperCase():off?'DETECTION OFF':'STANDBY')
@@ -188,7 +193,7 @@ setInterval(async()=>{
   const m=await api('ytart')
   if(serial!==current||!m.title||(!m.playing&&track?.id!=='embedded'))return
   if(track?.id==='embedded'&&track.title===m.title&&track.artist===m.artist&&track.album===m.album&&track.playing===m.playing){
-   if(bestQuality<600&&!customURL&&m.urls?.length&&!track.urls?.length){track.urls=m.urls;refreshCover()}
+   if(bestQuality<1600&&!customURL&&m.urls?.length&&!track.urls?.length){track.urls=m.urls;refreshCover()}
    return
   }
   embeddedEpoch++

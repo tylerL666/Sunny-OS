@@ -69,3 +69,14 @@ jobs:
           } finally {
             $env:LOCALAPPDATA = $original
           }
+      - name: Artwork lookup and cache regression tests
+        shell: powershell
+        run: |
+          & node --test tests/art-policy.test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Artwork lookup tests failed.' }
+          & python -m unittest discover -s tests -p test_albumart_memory.py
+          if ($LASTEXITCODE -ne 0) { throw 'Artwork memory tests failed.' }
+          foreach ($file in @('web/art.js','web/art-policy.js','web/clarity.js','web/awakening.js','web/music.js','web/library-art.js','web/updates.js')) {
+            & node --check $file
+            if ($LASTEXITCODE -ne 0) { throw "JavaScript syntax check failed: $file" }
+          }

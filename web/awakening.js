@@ -186,7 +186,11 @@
  const observer=new MutationObserver(syncScene);
  for(const el of [cinema,$('Media')])observer.observe(el,{attributes:true,attributeFilter:['hidden']});
  document.addEventListener('visibilitychange',syncScene);
- addEventListener('qualitychange',()=>{refresh();shown='';syncScene()});
+ addEventListener('qualitychange',e=>{
+   const src=e.detail?.src;
+   if(!src||src===url||(active&&portrait(active)&&src===file(backdrop(active))))refresh();
+   if(!src||(wanted&&src===(wanted.startsWith('blob:')?wanted:file(wanted)))){shown='';syncScene()}
+ });
  window.sunnyScene(track);syncScene();
 
  glass.onchange();intensity.oninput();refresh();

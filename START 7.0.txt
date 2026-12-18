@@ -1,0 +1,20 @@
+SUNNY OS 7.0.0 / ARTWORK BETA
+
+Album covers automatically search the current player and matching catalog releases.
+Playback polling no longer interrupts an in-progress HD lookup. Low-resolution covers
+can trigger another lookup after new metadata arrives or after a minute.
+Artwork dimensions describe the actual returned image; a high-resolution source
+is not guaranteed when the provider has no matching image.
+
+Automatic wallpaper enhancement applies to visible bundled wallpapers only.
+The enhancer preserves aspect ratio, targets up to 3840 x 2160, and keeps a small
+temporary cache in memory. Original high-resolution images need no generated copy.
+If enhancement fails, Sunny continues showing the original.
+
+Older automatically generated wallpaper copies and album cover caches are cleared.
+Imported pictures, manually selected covers, artist aliases, and preferences remain.
+Automatic cover bytes are held in memory. Windows and WebView2 may still maintain
+ordinary browser and metadata caches. Original gallery files remain installed.
+
+This is a Beta for real-world playback and wallpaper testing. Voice functionality
+from 6.8.9 is retained. The installer continues to support rollback.

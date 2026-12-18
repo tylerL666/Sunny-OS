@@ -1,11 +1,17 @@
 """Local artwork index, bounded JPEG cache and corroborated artist-name lookup."""
 import base64,contextlib,json,os,re,secrets,sqlite3,threading,time,unicodedata,urllib.parse,urllib.request
 from pathlib import Path
+from collections import OrderedDict
 DB=Path(os.environ.get('LOCALAPPDATA',Path.home()))/'SunnyOS'/'Rei'/'AlbumArt.sqlite3'
 OPTIONS={}
 GUARD=threading.Lock()
 LAST_MB=0
 RECENT=[]
+RAM_COVERS=OrderedDict()
+RAM_LIMIT=12*1024**2
+RAM_COUNT=3
+CACHE_GUARD=threading.Lock()
+
 def valid(ok,why):
     if not ok:raise ValueError(why)
 def clean(s):
@@ -33,6 +39,16 @@ def db():
             CREATE TABLE IF NOT EXISTS covers(id TEXT PRIMARY KEY, artist TEXT, album TEXT, data BLOB, used REAL);
             CREATE TABLE IF NOT EXISTS prefs(id TEXT PRIMARY KEY, value INTEGER);
             """)
+            # Retire the generated on-disk cover cache, preserving aliases,
+            # preferences and small catalog metadata.
+            migrated=not con.execute("SELECT 1 FROM prefs WHERE id='ram_covers_v1'").fetchone()
+            if migrated:
+                con.execute('DELETE FROM covers')
+                con.execute("INSERT OR REPLACE INTO prefs VALUES('ram_covers_v1',1)")
+        if migrated:
+            try:con.execute('VACUUM')
+            except sqlite3.Error:pass
+        with con:
             yield con
     finally:con.close()
 def memo(k):
@@ -48,8 +64,9 @@ def options():
     with db() as c:
         rows=c.execute('SELECT label,target FROM names ORDER BY label').fetchall()
         setting=c.execute("SELECT value FROM prefs WHERE id='mb'").fetchone()
-        n,size=c.execute('SELECT count(*),coalesce(sum(length(data)),0) FROM covers').fetchone()
-    return dict(names=rows,mb=not setting or bool(setting[0]),count=n,mbUsed=round(size/1048576,1))
+        with CACHE_GUARD:
+            n,size=len(RAM_COVERS),sum(len(v[2]) for v in RAM_COVERS.values())
+    return dict(names=rows,mb=not setting or bool(setting[0]),count=n,mbUsed=round(size/1048576,1),cacheMode='memory')
 def aliases(s,settings):
     original=artist(s)
     names=[original]
@@ -60,7 +77,7 @@ def aliases(s,settings):
 def fetch(url,deadline,limit):
     remaining=deadline-time.monotonic()
     if remaining<.25:raise TimeoutError()
-    req=urllib.request.Request(url,headers={'User-Agent':'SunnyOS-Desktop/6.8.8 (personal Windows music player)'})
+    req=urllib.request.Request(url,headers={'User-Agent':'SunnyOS-Desktop/7.0.0 (personal Windows music player)'})
     with urllib.request.urlopen(req,timeout=min(3,remaining)) as res:
         valid(res.url.startswith('https://'),'Insecure redirect')
         data=res.read(limit+1)
@@ -114,7 +131,7 @@ def choices(who,track,release,manual,deadline,settings):
     if not manual:
         lead=re.split(r'\s+(?:feat\.?|ft\.?|featuring)\s+',artist(who),flags=re.I)[0]
         if lead!=artist(who) and album(release):names+=aliases(lead,settings)
-    results=[];seen=set();issues=[]
+    results=[];seen=set();issues=[];fallback=[]
     def gather(name,term,entity):
         try:rows=search(name,term,entity,deadline)
         except Exception as ex:
@@ -125,7 +142,9 @@ def choices(who,track,release,manual,deadline,settings):
             if not manual:
                 if key(row['artist']) not in accepted and not any(credits(row['artist'])==credits(a) for a in names):continue
                 if entity=='song' and title(row['title'])!=title(track):continue
-                if album(release) and album(row['album'])!=album(release):continue
+                if album(release) and album(row['album'])!=album(release):
+                    if entity=='song':fallback.append(dict(row,via='song'))
+                    continue
                 if entity=='album' and not album(release):continue
             seen.add(row['url']);results.append(dict(row,via=entity))
     for name in list(dict.fromkeys(names))[:2]:
@@ -142,6 +161,11 @@ def choices(who,track,release,manual,deadline,settings):
             if (manual or album(release)) and (manual or not results):gather(name,release,'album')
             if results and not manual:break
             if len(results)>=48 or time.monotonic()>=deadline-1:break
+    if not results and not manual and fallback:
+        # Some players report a generic album name or altered spelling.
+        # Accept a track-exact, artist-exact fallback only if its release is unambiguous.
+        by_album={album(r['album']) for r in fallback if album(r['album'])}
+        if len(by_album)==1:results=list({r['url']:r for r in fallback if album(r['album']) in by_album}.values())
     if issues and not results:raise ValueError(issues[0])
     return results,list(dict.fromkeys(names))
 def encoded(data,via,who,release):
@@ -170,7 +194,8 @@ def lookup(d):
                     valid(key(target) and key(target)!=key(who),'Use a different catalog name.')
                     c.execute('INSERT OR REPLACE INTO names VALUES(?,?,?)',(key(who),who,target))
                 else:c.execute('DELETE FROM names WHERE id=?',(key(who),))
-                c.execute('DELETE FROM covers WHERE id LIKE ?',(key(who)+'|%',))
+                with CACHE_GUARD:
+                    RAM_COVERS.clear()
         return options()
     if op=='info':return options()
     if op=='pick':
@@ -196,20 +221,19 @@ def lookup(d):
         return dict(items=public,names=names)
     valid(op=='auto' and title(song),'Missing track details')
     ident=key(who)+'|'+('album:'+album(release) if album(release) else 'song:'+title(song))
-    with db() as c:
-        hit=c.execute('SELECT artist,album,data FROM covers WHERE id=?',(ident,)).fetchone()
+    with CACHE_GUARD:
+        hit=RAM_COVERS.get(ident)
         if hit:
-            c.execute('UPDATE covers SET used=? WHERE id=?',(time.time(),ident))
-            return encoded(hit[2],'database',hit[0],hit[1])
+            RAM_COVERS.move_to_end(ident)
+            return encoded(hit[2],'memory',hit[0],hit[1])
     rows,names=choices(who,song,release,False,deadline,settings)
     for row in rows[:3]:
         data=download(row,deadline)
         if not data:continue
-        try:
-            with db() as c:
-                c.execute('INSERT OR REPLACE INTO covers VALUES(?,?,?,?,?)',(ident,row['artist'],row['album'],data,time.time()))
-                while c.execute('SELECT sum(length(data)) FROM covers').fetchone()[0]>100*1024**2:
-                    c.execute('DELETE FROM covers WHERE id=(SELECT id FROM covers ORDER BY used LIMIT 1)')
-        except sqlite3.Error:pass
+        with CACHE_GUARD:
+            RAM_COVERS[ident]=(row['artist'],row['album'],data)
+            RAM_COVERS.move_to_end(ident)
+            while len(RAM_COVERS)>RAM_COUNT or sum(len(v[2]) for v in RAM_COVERS.values())>RAM_LIMIT:
+                RAM_COVERS.popitem(last=False)
         return encoded(data,row['via'],row['artist'],row['album'])
     return dict(reason='No verified cover · try Artwork library')

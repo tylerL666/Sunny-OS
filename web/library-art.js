@@ -13,7 +13,7 @@
   msg(track?'Search this album or clear the album field to see other releases.':'Enter an artist to browse covers.');
  }
  function draw(info){
-  el('Count').textContent=info.count+' automatic covers · '+info.mbUsed+' / 100 MB · '+info.names.length+' saved aliases';
+  el('Count').textContent=info.count+' temporary covers · '+info.mbUsed+' MB in memory · '+info.names.length+' saved aliases';
   el('Mb').checked=info.mb;el('Aliases').replaceChildren();
   for(const [artist,to] of info.names){
    const b=document.createElement('button');b.textContent=artist+' → '+to+' ×';b.title='Remove alias';
@@ -30,7 +30,7 @@
    if(op==='save'){el('Artist').value=data.target;el('To').value=''}
    msg(op==='save'?'Alias saved. Search to see matching releases.':'Alias removed.');
    coverMemory.clear();
-   if(track&&!customURL){bestCover='';bestQuality=0;bestSource='';refreshCover()}
+   if(track&&!customURL){bestCover='';bestQuality=0;bestSource='';refreshCover(true)}
   }catch(e){msg(e.message)}
  }
  async function preview(row,id){
@@ -73,7 +73,7 @@
   const key=target;el('Apply').disabled=true;
   try{
    await imageStore(key,selection);
-   if(track&&albumKey(track)===key)await refreshCover();
+   if(track&&albumKey(track)===key)await refreshCover(true);
    msg('Saved on this PC. Use Reset artwork to return to automatic matching.');
   }catch(e){msg('Could not save this cover. Check free storage.');el('Apply').disabled=false}
  };

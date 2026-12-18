@@ -1,0 +1,30 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {createLookupGate,shouldLookup}=require('../web/art-policy.js');
+test('same song polls share the active lookup',async()=>{
+ const gate=createLookupGate();let begin=0,finish;
+ const pending=new Promise(r=>{finish=r});
+ const first=gate.run('song-a',()=>{begin++;return pending});
+ const second=gate.run('song-a',()=>{begin++;return "wrong"});
+ assert.equal(first,second);await Promise.resolve();assert.equal(begin,1);
+ finish('HD');assert.equal(await first,'HD');
+ assert.equal(await gate.run('song-a',()=> 'retry'),'retry');
+});
+test('the next track or an explicit refresh can supersede a lookup',async()=>{
+ const gate=createLookupGate();let finish;
+ const first=gate.run('song-a',()=>new Promise(r=>{finish=r}));
+ await Promise.resolve();
+ const next=gate.run('song-b',()=> 'new');
+ assert.notEqual(first,next);assert.equal(await next,'new');
+ const forced=gate.run('song-a',()=> 'custom',true);
+ assert.equal(await forced,'custom');finish('old');await first;
+});
+test('retry only for changed track, new artwork or timed retry',()=>{
+ const basic={changed:false,hasTrack:true,custom:false,quality:600,elapsed:1000,newArtwork:false};
+ assert.equal(shouldLookup(basic),false);
+ assert.equal(shouldLookup({...basic,changed:true}),true);
+ assert.equal(shouldLookup({...basic,newArtwork:true,elapsed:3000}),true);
+ assert.equal(shouldLookup({...basic,elapsed:61000}),true);
+ assert.equal(shouldLookup({...basic,elapsed:61000,quality:1600}),false);
+ assert.equal(shouldLookup({...basic,elapsed:61000,custom:true}),false);
+});

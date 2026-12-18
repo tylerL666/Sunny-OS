@@ -78,7 +78,7 @@ def fetch(url,deadline,limit):
     remaining=deadline-time.monotonic()
     if remaining<.25:raise TimeoutError()
     req=urllib.request.Request(url,headers={'User-Agent':'SunnyOS-Desktop/7.0.0 (personal Windows music player)'})
-    with urllib.request.urlopen(req,timeout=min(3,remaining)) as res:
+    with urllib.request.urlopen(req,timeout=min(5,remaining)) as res:
         valid(res.url.startswith('https://'),'Insecure redirect')
         data=res.read(limit+1)
     valid(len(data)<=limit,'Response too large')
@@ -108,7 +108,7 @@ def trusted(url):
     return u.scheme=='https' and (u.hostname or '').endswith('.mzstatic.com') and not u.username and not u.password and not u.port
 def search(who,term,entity,deadline):
     q=urllib.parse.urlencode(dict(entity=entity,term=clean(who+' '+term),limit=40))
-    cached=memo(q)
+    cached=memo('catalog-v2:'+q)
     if cached is not None:return cached
     with GUARD:
         now=time.monotonic()
@@ -121,7 +121,7 @@ def search(who,term,entity,deadline):
         url=r.get('artworkUrl100') or ''
         if not trusted(url):continue
         items.append(dict(artist=clean(r.get('artistName')),album=clean(r.get('collectionName')),title=clean(r.get('trackName')),url=url))
-    remember(q,items,43200 if items else 600)
+    remember('catalog-v2:'+q,items,43200 if items else 120)
     return items
 def credits(s):
     return sorted(key(x) for x in re.split(r'\s*(?:&|,|\band\b|\bfeat\.?|\bft\.?|\bfeaturing\b)\s*',s,flags=re.I) if key(x))
@@ -148,8 +148,10 @@ def choices(who,track,release,manual,deadline,settings):
                 if entity=='album' and not album(release):continue
             seen.add(row['url']);results.append(dict(row,via=entity))
     for name in list(dict.fromkeys(names))[:2]:
-        if not manual or track:gather(name,track,'song')
-        if not results and (manual or album(release)):gather(name,release,'album')
+        # Exact album and artist avoids misleading featured-artist track credits.
+        if not manual and album(release):gather(name,release,'album')
+        if not results and (not manual or track):gather(name,track,'song')
+        if not results and manual:gather(name,release,'album')
         if results:break
     if settings['mb'] and (not results or manual):
         try:extra=variants(artist(who),deadline)
@@ -183,7 +185,7 @@ def download(row,deadline):
     return None
 def lookup(d):
     op=d.get('op','auto');who=artist(d.get('artist'));song=clean(d.get('title'));release=clean(d.get('album'))
-    deadline=time.monotonic()+10
+    deadline=time.monotonic()+12
     if op in ('save','remove','pref'):
         with db() as c:
             if op=='pref':c.execute("INSERT OR REPLACE INTO prefs VALUES('mb',?)",(int(bool(d.get('enabled'))),))

@@ -74,3 +74,6 @@ body:not(.quiet) section:not([hidden]){animation:steadyPage var(--motion-time,24
  .trackInfo h1{font-size:28px}header h2{font-size:20px}#hero:after{display:none}
 }
 @media(prefers-reduced-motion:reduce){body:not(.quiet) section:not([hidden]){animation:none}}
+
+#coverStatus{display:block;margin-top:8px;color:var(--muted);font-size:11px;text-align:center;font-variant-numeric:tabular-nums;line-height:1.4}
+#coverStatus:empty{display:none}

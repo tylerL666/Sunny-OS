@@ -27,6 +27,13 @@ class MemoryArtworkTest(unittest.TestCase):
         self.assertEqual(info['count'],0)
         with closing(sqlite3.connect(self.db)) as con:
             self.assertEqual(con.execute("SELECT COUNT(*) FROM covers").fetchone()[0],0)
+    def test_exact_album_is_requested_before_track_catalog(self):
+        row={'artist':'Twista','album':'Kamikaze','title':'','url':'https://a.mzstatic.com/image'}
+        with patch.object(a,'search',return_value=[row]) as search:
+            rows,_=a.choices('Twista','Slow Jamz','Kamikaze',False,999999999,{'names':[],'mb':False})
+            self.assertEqual(rows[0]['via'],'album')
+            self.assertEqual(search.call_args.args[2],'album')
+            self.assertEqual(search.call_count,1)
     def test_automatic_lookup_uses_bounded_memory_not_disk(self):
         data={'op':'auto','artist':'Artist','title':'Song'}
         result=[{'artist':'Artist','album':'Release','url':'https://a.mzstatic.com/image','via':'song'}]

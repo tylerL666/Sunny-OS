@@ -12,12 +12,25 @@
      return entry.promise;
    }};
  }
- function shouldLookup({changed,hasTrack,custom,quality,elapsed,newArtwork}){
-   if(changed)return true;
-   if(!hasTrack||custom||quality>=1600)return false;
-   return (newArtwork&&elapsed>2500)||elapsed>60000;
+ function playerArtKey(urls){
+   return [...new Set((Array.isArray(urls)?urls:[]).filter(u=>typeof u==='string'&&u.startsWith('https://')&&u.length<1500))].sort().join('\n');
  }
- const api={createLookupGate,shouldLookup};
+ function newPlayerArt(previous,next){
+   const key=playerArtKey(next);
+   return !!key&&key!==playerArtKey(previous);
+ }
+ function preferCover(quality,kind,bestQuality,bestKind){
+   if(!quality)return false;
+   if(kind==='catalog'&&quality>=720&&bestKind!=='catalog')return true;
+   if(bestKind==='catalog'&&bestQuality>=720&&kind!=='catalog')return false;
+   return quality>bestQuality||(quality===bestQuality&&kind==='player'&&bestKind==='windows');
+ }
+ function shouldLookup({changed,hasTrack,custom,quality,elapsed,newArtwork,verified=false}){
+   if(changed)return true;
+   if(!hasTrack||custom||(verified&&quality>=720))return false;
+   return newArtwork||elapsed>45000;
+ }
+ const api={createLookupGate,shouldLookup,playerArtKey,newPlayerArt,preferCover};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else root.SunnyArtPolicy=api;
 })(globalThis);

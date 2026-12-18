@@ -3,11 +3,11 @@
  const mode=$('voiceMode'),letter=$('voiceLetter'),status=$('voiceState'),test=$('voiceTest');
  const sense=$('voiceSense'),check=$('micCheck'),meter=$('micMeter'),pct=$('micPercent');
  const g=k=>$('practice'+k);
- const labels={wake:'Wake phrase',pause:'Pause',resume:'Resume',next:'Next track',prev:'Previous track',restart:'Restart track',up:'Volume up',down:'Volume down',silence:'Mute music',sound:'Unmute music',cancel:'Cancel request',song:'Song search'};
+ const labels={wake:'Wake phrase',pause:'Pause',resume:'Resume',next:'Next track',prev:'Previous track',restart:'Restart track',up:'Volume up',down:'Volume down',silence:'Mute music',sound:'Unmute music',cancel:'Cancel request',song:'Music search',forward:'Forward 30 seconds',backward:'Back 30 seconds',shuffle:'Shuffle on',ordered:'Shuffle off',now:'Identify music',mix:'My music'};
  const normalize=s=>s.toLowerCase().replace(/[^a-z0-9 ']+/g,' ').trim().replace(/\s+/g,' ');
  let personal=read('spokenAliases',[]);
  if(!Array.isArray(personal))personal=[];
- const commands=()=>Object.fromEntries([...Object.entries(sunnyPhrases).flatMap(([key,list])=>list.map(word=>[word,key])),...personal]);
+ const commands=()=>Object.fromEntries([...Object.entries(sunnyPhrases).flatMap(([key,list])=>list.map(word=>[word,key])),...personal.filter(([word])=>word!=='play music')]);
  const steps=Object.entries(sunnyPhrases).flatMap(([key,list])=>list.map(word=>[key,word]));
  let pos=0,practicing=false,checking=false,received=false;
  function storePhrases(list){
@@ -58,7 +58,7 @@
  function practiceMessage(data){
    if(data?.voiceCommand){
      const key=data.voiceCommand;
-     if(!['pause','resume','next','prev','restart','up','down','silence','sound'].includes(key))return;
+     if(!['pause','resume','next','prev','restart','up','down','silence','sound','forward','backward','shuffle','ordered'].includes(key))return;
      (['up','down'].includes(key)?api('media',{key}):api('transport',{action:key,ratio:0})).catch(e=>toast(e.message));
    }
    if(practicing&&data?.practiceHeard){
@@ -96,7 +96,7 @@
  }
  bridge?.addEventListener('message',e=>display(e.data));
  async function request(action){
-   try{display(await api('voice',{action,phrases:JSON.stringify(commands()),mode:mode.value,letter:letter.value,sensitive:sense.value==='high'}))}
+   try{display(await api('voice',{...(globalThis.micPrefs?.()||{}),action,phrases:JSON.stringify(commands()),mode:mode.value,letter:letter.value,sensitive:sense.value==='high'}))}
    catch(e){status.textContent=e.message;practicing=false;g('Result').textContent=e.message;locks()}
  }
  mode.onchange=()=>request('set');

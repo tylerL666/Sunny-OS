@@ -30,10 +30,10 @@ partial class Sunny {
     void ReadVoicePhrases(System.Collections.Generic.Dictionary<string,object> data){
         if(!data.ContainsKey("phrases"))return;
         var list=json.Deserialize<System.Collections.Generic.Dictionary<string,string>>((string)data["phrases"]);
-        if(list==null||list.Count>140)throw new Exception("Too many phrases.");
+        if(list==null||list.Count>270)throw new Exception("Too many phrases.");
         spoken.Clear();
         foreach(var entry in list){
-            if(Regex.IsMatch(entry.Key,@"^[a-z0-9][a-z0-9 ']{0,79}$")&&Regex.IsMatch(entry.Value,@"^(wake|pause|resume|next|prev|restart|up|down|silence|sound|cancel|song)$"))
+            if(Regex.IsMatch(entry.Key,@"^[a-z0-9][a-z0-9 ']{0,79}$")&&Regex.IsMatch(entry.Value,@"^(wake|pause|resume|next|prev|restart|up|down|silence|sound|cancel|song|forward|backward|shuffle|ordered|now|mix)$"))
                 spoken[entry.Key]=entry.Value;
         }
     }
@@ -51,6 +51,7 @@ partial class Sunny {
         Meter(0);
 #if SPEECH
         var old=listener;listener=null;
+        if(micStream!=null){micStream.Dispose();micStream=null;}
         if(old!=null){try{old.RecognizeAsyncCancel();}catch{}try{old.Dispose();}catch{}}
 #endif
     }
@@ -127,6 +128,7 @@ partial class Sunny {
             voicePeak=0;voiceRetry="";
             DateTime nextLevel=DateTime.MinValue;
             rec.AudioLevelUpdated+=(sender,args)=>{
+                if(micName.Length!=0||micDb!=0)return;
                 int level=args.AudioLevel;
                 if(DateTime.UtcNow<nextLevel)return;
                 nextLevel=DateTime.UtcNow.AddMilliseconds(85);
@@ -176,6 +178,8 @@ partial class Sunny {
                             view.CoreWebView2.PostWebMessageAsJson(json.Serialize(new{practiceHeard=heard,scorePercent=(int)Math.Round(score*100),rejected=false}));
                             VoiceDone("Mic test heard: "+details+" · peak "+voicePeak+"%");return;
                         }
+                        heard=Regex.Replace(heard,@"^(?:(?:hey|okay) (?:sunny|sonny)[, ]+)?(?:(?:can|could|would) you )?(?:please )?","",RegexOptions.IgnoreCase);
+                        heard=Regex.Replace(heard,@"(?: on you ?tube music| please)[.!?]*$","",RegexOptions.IgnoreCase);
                         string intent;
                         string phrase=Regex.Replace(heard.ToLowerInvariant(),@"[^a-z0-9 ']+"," ").Trim();
                         phrase=Regex.Replace(phrase,@"\s+"," ");
@@ -183,6 +187,8 @@ partial class Sunny {
                             if(intent=="wake"){VoiceStatus("Ready · say a music command");return;}
                             if(intent=="cancel"){VoiceDone("Cancelled");return;}
                             if(score<.30f){voiceRetry="Please repeat · "+details;VoiceStatus(voiceRetry);return;}
+                            if(intent=="mix"){StopListening();VoiceSearch("your music",voiceSerial,true);return;}
+                            if(intent=="now"){StopListening();AnnounceTrack(voiceSerial);return;}
                             view.CoreWebView2.PostWebMessageAsJson(json.Serialize(new{voiceCommand=intent}));
                             VoiceDone("Requested · "+heard);return;
                         }
@@ -203,7 +209,16 @@ partial class Sunny {
                 if(rec!=listener)return;
                 StopVoice();VoiceStatus("Speech stopped. Check Windows input and re-enable voice.");
             });
-            rec.SetInputToDefaultAudioDevice();
+            if(micName.Length==0&&micDb==0)rec.SetInputToDefaultAudioDevice();
+            else{
+                micStream=new MicStream(micName,micDb);
+                micStream.ReportLevel=sampleLevel=>{
+                    if(DateTime.UtcNow<nextLevel)return;
+                    nextLevel=DateTime.UtcNow.AddMilliseconds(85);
+                    OnVoiceThread(()=>{if(rec==listener){voicePeak=Math.Max(voicePeak,sampleLevel);Meter(sampleLevel);}});
+                };
+                rec.SetInputToAudioStream(micStream,new System.Speech.AudioFormat.SpeechAudioFormatInfo(16000,System.Speech.AudioFormat.AudioBitsPerSample.Sixteen,System.Speech.AudioFormat.AudioChannel.Mono));
+            }
             rec.RecognizeAsync(RecognizeMode.Multiple);
             if(wake)VoiceStatus("Microphone active · Listening for Hey Sunny or Okay Sunny");
             else{
@@ -211,14 +226,43 @@ partial class Sunny {
                 VoiceStatus(voiceCheck?"Mic test · say a short sentence now":"Listening for a music command…");
                 if(!voiceCheck)System.Media.SystemSounds.Asterisk.Play();
             }
-        }catch{StopVoice();VoiceStatus("Check Windows microphone permissions, input device and English speech pack.");}
+        }catch(Exception problem){StopVoice();VoiceStatus("Input unavailable · "+problem.GetBaseException().Message+" · Try Windows default at +0 dB.");}
 #endif
     }
     void OnVoiceThread(Action action){
         try{if(!closed&&IsHandleCreated)BeginInvoke((Action)(()=>{if(!closed)action();}));}catch(InvalidOperationException){}
     }
-    async void VoiceSearch(string words,int serial){
+    async void AnnounceTrack(int serial){
+        string summary="No current track";
+        try{
+            var core=players["Music"].CoreWebView2;
+            string raw=await core.ExecuteScriptAsync(@"(()=>{if(location.origin!=='https://music.youtube.com')return '';const m=navigator.mediaSession?.metadata;return m?.title?m.title+(m.artist?' by '+m.artist:''):''})()");
+            if(closed||voiceSerial!=serial)return;
+            var text=json.Deserialize<string>(raw);
+            if(!String.IsNullOrWhiteSpace(text)){
+                summary=text.Substring(0,Math.Min(150,text.Length));
+                VoiceStatus(summary);
+#if SPEECH
+                await Task.Run(()=>{using(var synth=new System.Speech.Synthesis.SpeechSynthesizer()){synth.Speak(summary);}});
+#endif
+            }
+        }catch{}
+        if(!closed&&voiceSerial==serial)VoiceDone(summary);
+    }
+    async void VoiceSearch(string words,int serial,bool personal=false){
         string q=Regex.Replace(words.Trim(),@"^(?:(?:hey|okay) (?:sunny|sonny)[ ,]+)?(?:please )?(?:play|put on|listen to)\s+","",RegexOptions.IgnoreCase).Trim(' ','.','?','!');
+        string kind=personal?"mix":"song";
+        var typed=Regex.Match(q,@"^(?:the |a |my )?(album|playlist|play list|song|track|artist)\s+(.+)$",RegexOptions.IgnoreCase);
+        if(typed.Success){
+            kind=typed.Groups[1].Value.ToLowerInvariant().Replace(" ","");q=typed.Groups[2].Value;
+            if(kind=="track")kind="song";
+        }else if(Regex.IsMatch(q,@"^(?:(?:some |any )?(?:music|songs)|something|anything) (by|from) ",RegexOptions.IgnoreCase)){
+            kind="artist";q=Regex.Replace(q,@"^.*? (by|from) ","",RegexOptions.IgnoreCase);
+        }else if(Regex.IsMatch(q,@"^some ",RegexOptions.IgnoreCase)){
+            kind="artist";q=q.Substring(5);
+        }else if(q.EndsWith(" playlist",StringComparison.OrdinalIgnoreCase)){
+            kind="playlist";q=q.Substring(0,q.Length-9).Trim();
+        }
         if(q.Length<1||q.Length>160||Regex.IsMatch(q,@"^(cancel|never mind|nevermind|stop|play)$",RegexOptions.IgnoreCase)){
             VoiceDone("Cancelled");return;
         }
@@ -239,17 +283,26 @@ partial class Sunny {
             browser.Settings.IsWebMessageEnabled=false;browser.Settings.AreHostObjectsAllowed=false;
             browser.NewWindowRequested+=(sender,e)=>{e.Handled=true;};
             browser.PermissionRequested+=(sender,e)=>{e.State=Microsoft.Web.WebView2.Core.CoreWebView2PermissionState.Deny;};
-            browser.Navigate("https://music.youtube.com/search?q="+Uri.EscapeDataString(Regex.Replace(q,@"\s+by\s+"," ",RegexOptions.IgnoreCase)));
-            string js=File.ReadAllText(Path.Combine(folder,"source","VoiceMatch.js"))+"("+json.Serialize(q)+")";
+            browser.Navigate(personal?musicHome:"https://music.youtube.com/search?q="+Uri.EscapeDataString(Regex.Replace(q,@"\s+by\s+"," ",RegexOptions.IgnoreCase)));
+            string matcher=File.ReadAllText(Path.Combine(folder,"source","VoiceMatch.js"));
+            string prefix=matcher+"("+json.Serialize(q)+","+json.Serialize(kind)+",";
+            string js=prefix+"false)";
+            bool opened=false;
             for(int i=0;i<36;i++){
                 await Task.Delay(350);
                 if(closed||serial!=voiceSerial)return;
                 string raw=await browser.ExecuteScriptAsync(js);
                 if(closed||serial!=voiceSerial)return;
-                if(raw==null||!Regex.IsMatch(raw,"^\"[A-Za-z0-9_-]{11}\"$"))continue;
+                if(String.IsNullOrWhiteSpace(raw)||raw=="null")continue;
+                string found=json.Deserialize<string>(raw);
+                if(String.IsNullOrEmpty(found))continue;
+                if(!opened&&Regex.IsMatch(found,@"^/(?:playlist\?list=[A-Za-z0-9_-]{2,180}|(?:browse|channel)/[A-Za-z0-9_-]{2,180})$")){
+                    opened=true;js=prefix+"true)";browser.Navigate("https://music.youtube.com"+found);continue;
+                }
+                if(!Regex.IsMatch(found,@"^[A-Za-z0-9_-]{11}(?:&list=[A-Za-z0-9_-]{2,180})?$"))continue;
                 if(music.IsDisposed||new Uri(core.Source).GetLeftPart(UriPartial.Authority)!="https://music.youtube.com")break;
-                string videoId=raw.Trim('"');
-                core.Navigate("https://music.youtube.com/watch?v="+videoId);
+                string videoId=found.Substring(0,11);
+                core.Navigate("https://music.youtube.com/watch?v="+found);
                 string start=@"(()=>{if(location.origin!=='https://music.youtube.com'||new URL(location.href).searchParams.get('v')!=="+json.Serialize(videoId)+@")return false;
                   const el=document.querySelector('video,audio');
                   if(!el||el.readyState<1)return false;
@@ -263,7 +316,7 @@ partial class Sunny {
                 }
                 VoiceDone("Requested "+q+" · playback not confirmed");return;
             }
-            VoiceDone("No playable match for "+q);System.Media.SystemSounds.Exclamation.Play();
+            VoiceDone(personal?"No personal mix found. Check your YouTube Music Home and sign-in.":"No playable match for "+q);System.Media.SystemSounds.Exclamation.Play();
         }catch{if(!closed&&serial==voiceSerial)VoiceDone("Search unavailable. Check YouTube Music and try again.");}
     }
 }

@@ -189,6 +189,15 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
             string script=@"(()=>{if(location.origin!=='https://music.youtube.com')return false;
             const v=document.querySelector('video,audio'),a="+json.Serialize(action)+@";
             if(!v)return false;
+            if(a==='forward'||a==='backward'){if(!Number.isFinite(v.duration))return false;v.currentTime=Math.min(v.duration,Math.max(0,v.currentTime+(a==='forward'?30:-30)));return true}
+            if(a==='shuffle'||a==='ordered'){
+              const btn=document.querySelector('ytmusic-player-bar .shuffle,ytmusic-player-bar [aria-label*=shuffle i]');
+              if(!btn)return false;
+              const mode=btn.getAttribute('aria-pressed')||btn.querySelector('[aria-pressed]')?.getAttribute('aria-pressed');
+              if(mode!=='true'&&mode!=='false')return false;
+              if((a==='shuffle')!==(mode==='true'))btn.click();
+              return true
+            }
             if(a==='pause'){v.pause();return true}
             if(a==='resume'){v.play().catch(()=>{});return true}
             if(a==='silence'||a==='sound'){v.muted=a==='silence';return true}
@@ -197,7 +206,7 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
             if(a==='seek'&&Number.isFinite(v.duration)){v.currentTime=v.duration*"+json.Serialize(ratio)+@";return true}
             const el=document.querySelector(a==='prev'?'ytmusic-player-bar .previous-button':'ytmusic-player-bar .next-button');
             if(!el)return false;el.click();return true})()";
-            if(action!="pause"&&action!="resume"&&action!="silence"&&action!="sound"&&action!="restart"&&action!="play"&&action!="seek"&&action!="prev"&&action!="next")throw new Exception();
+            if(action!="forward"&&action!="backward"&&action!="shuffle"&&action!="ordered"&&action!="pause"&&action!="resume"&&action!="silence"&&action!="sound"&&action!="restart"&&action!="play"&&action!="seek"&&action!="prev"&&action!="next")throw new Exception();
             string result=await core.ExecuteScriptAsync(script);
             if(!closed)Send(id,result=="true"?(object)new{ok=true}:new{error="Use the YouTube Music controls for this track."});
         }catch{if(!closed)Send(id,new{error="YouTube Music controls unavailable."});}
@@ -365,9 +374,12 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
             var key=(string)msg["key"];
             switch(key){
             case "browsertheme":BrowserTheme(d);Send(id,new{ok=true});return;
+            case "micdevices":Send(id,new{names=MicStream.Devices().Keys.ToArray()});return;
+            case "micsample":if(!sampling&&voiceMode=="off")SelectMic(d);SampleMic(id);return;
             case "voice":
                 string voiceAction=(string)d["action"];
-                if(voiceAction=="set"||voiceAction=="check")ReadVoicePhrases(d);
+                if(sampling&&voiceAction!="state")throw new Exception("Wait for microphone playback to finish.");
+                if(voiceAction=="set"||voiceAction=="check"){ReadVoicePhrases(d);SelectMic(d);}
                 if(voiceAction=="set")VoiceMode((string)d["mode"],(string)d["letter"],d.ContainsKey("sensitive")&&(bool)d["sensitive"]);
                 else if(voiceAction=="check")MicCheck();
                 else if(voiceAction=="sound")External("ms-settings:sound");

@@ -34,9 +34,9 @@
      }else{
        feed=r.repo;
        u('Version').textContent='SUNNY OS  '+r.version;
-       const badge=$('test688');
-       if(badge && r.version==='6.8.8'){
-         badge.textContent='✓ Artwork library · 6.8.8'+(r.backup?' · Rollback available':'');
+       const badge=$('test689');
+       if(badge && r.version==='6.8.9'){
+         badge.textContent='✓ Music voice · 6.8.9'+(r.backup?' · Rollback available':'');
          badge.hidden=false;
        }
        u('Source').textContent=feed?'GitHub / '+feed:'Local updates · No publisher connected';

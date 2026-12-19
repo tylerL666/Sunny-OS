@@ -83,7 +83,7 @@ body:has(#Games:not([hidden])) #gameHoverBackdrop.visible{opacity:1}
 #Games .gameShelfMenu{position:absolute;right:0;top:calc(100% + 6px);z-index:8;min-width:245px;background:color-mix(in srgb,var(--base) 94%,#111a27);border:1px solid var(--game-edge);border-radius:12px;padding:8px;box-shadow:0 8px 24px #0006}
 #Games .gameShelfMenu label{position:static;display:flex;align-items:center;gap:8px;min-width:0;padding:8px;background:none;border:0;box-shadow:none;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){#gameHoverBackdrop{transition:none}}
-body:has(#gameHoverBackdrop.visible) #Games .gameFeature{background:linear-gradient(112deg,#090e1ae8 0%,#101b2bad 48%,#101b2b6b 100%);border-color:#ffffff35}
+body:has(#gameHoverBackdrop.visible) #Games[data-layout="grid"] .gameFeature{background:linear-gradient(112deg,#090e1ae8 0%,#101b2bad 48%,#101b2b6b 100%);border-color:#ffffff35}
 
 /* Cinema: use the backdrop as the artwork, not another opaque dashboard panel. */
 #Games[data-layout="cinema"]:not([hidden]){
@@ -128,3 +128,57 @@ body:has(#Games[data-layout="cinema"]:not([hidden])) #gameHoverBackdrop::after{
  #Games[data-layout="cinema"] .gameCard{flex-basis:120px}
 }
 @media(prefers-reduced-motion:reduce){#Games[data-layout="cinema"] #gameList{scroll-behavior:auto}}
+
+/* SunnyOS gallery dock: no persistent game actions or captions in cinema. */
+#gameSearchDock{display:flex;justify-content:flex-end;align-items:center;align-self:flex-end;gap:8px;max-width:100%;margin:4px 0 12px}
+#gameSearchDock #search{width:min(320px,60vw);max-width:100%;min-width:0}
+#gameSearchToggle{display:none}
+#gameMenuClose{display:none}
+#Games[data-layout="cinema"]:not([hidden]){min-height:calc(100dvh - 96px);padding-bottom:clamp(76px,10vh,110px);justify-content:flex-start}
+#Games[data-layout="cinema"] #gameSearchDock{position:relative;margin:8px 0 0;z-index:11}
+#Games[data-layout="cinema"] #gameSearchDock:not(.search-open) #search{display:none}
+#Games[data-layout="cinema"] #gameSearchToggle{display:grid;place-items:center;position:relative;border-radius:12px;width:40px;height:40px;min-width:40px;padding:0;background:#0b1523b8;border:1px solid #ffffff26;backdrop-filter:blur(12px)}
+#gameSearchToggle span{display:block;position:relative;width:16px;height:16px;border:2px solid #edf4ff;border-radius:50%;margin:-3px 3px 0 0}
+#gameSearchToggle span::after{content:"";position:absolute;background:#edf4ff;width:8px;height:2px;border-radius:2px;right:-6px;bottom:-3px;transform:rotate(45deg)}
+#Games[data-layout="cinema"] #gameSearchDock #search{background:#0b1523e8;border:1px solid #ffffff35;border-radius:12px;min-height:40px}
+#Games[data-layout="cinema"] #gameControlPanel{display:none}
+#Games[data-layout="cinema"].library-menu-open #gameControlPanel{
+ display:block;position:absolute;top:62px;right:0;width:min(475px,100%);max-height:65vh;overflow:auto;
+ z-index:12;background:#0f1928f2;border:1px solid #ffffff38;border-radius:20px;padding:18px;box-shadow:0 18px 64px #0009
+}
+#Games[data-layout="cinema"].library-menu-open #gameMenuClose{display:block;margin-left:auto;width:32px;height:32px;padding:0}
+#Games[data-layout="cinema"].library-menu-open .gameFeature:not([hidden]){display:block;min-height:0;padding:8px 0 12px;max-width:100%}
+#Games[data-layout="cinema"].library-menu-open #gameFeatureTitle{font-size:26px}
+#Games[data-layout="cinema"].library-menu-open .gameShelfHeading{margin-top:12px}
+#Games[data-layout="cinema"].library-menu-open .gameShelfActions{margin-left:0}
+#Games[data-layout="cinema"].library-menu-open .gameShelfMenu,#Games[data-layout="cinema"].library-menu-open .gameArtworkMenu{position:static}
+body:has(#Games[data-layout="cinema"]:not([hidden])) #gameHoverBackdrop::after{
+ background:linear-gradient(0deg,#080e18b0,transparent 45%),linear-gradient(180deg,#070c1730,transparent 25%)
+}
+#Games[data-layout="cinema"] #gameList{
+ align-self:center;margin-top:auto;margin-bottom:0;max-width:100%;width:max-content;
+ display:flex;gap:clamp(10px,1.1vw,19px);padding:clamp(12px,1.3vw,24px);align-items:center;
+ border:1px solid #b5d1ee30;border-radius:24px;background:linear-gradient(135deg,#17273796,#0c152b9c);
+ backdrop-filter:blur(18px) saturate(1.1);box-shadow:0 14px 40px #02060c66;
+ scroll-snap-type:x mandatory;scrollbar-width:none;overflow-x:auto;overflow-y:hidden
+}
+#Games[data-layout="cinema"] #gameList::-webkit-scrollbar{display:none}
+#Games[data-layout="cinema"] .gameCard{
+ flex:0 0 clamp(134px,11.6vw,215px);border-radius:15px;border:2px solid transparent;background:none;box-shadow:none;
+ scroll-snap-align:start;overflow:hidden
+}
+#Games[data-layout="cinema"] .gameCard .poster{aspect-ratio:1;border-radius:13px}
+#Games[data-layout="cinema"] .gameCard .poster img{object-fit:cover;object-position:center 40%}
+#Games[data-layout="cinema"] .gameCard .poster img.wide{object-fit:contain}
+#Games[data-layout="cinema"] .gameCard .gameFoot{display:none}
+#Games[data-layout="cinema"] .gameCard.selected{border-color:var(--accent);box-shadow:0 0 0 1px #ffffff70}
+#Games[data-layout="cinema"] .gameCard:is(:hover,:focus-within){border-color:var(--ice);box-shadow:0 0 0 1px #ffffff66}
+#Games[data-layout="cinema"] #gameEmpty:not([hidden]){margin-top:auto;text-align:center}
+@media(max-height:780px){#Games[data-layout="cinema"] .gameCard{flex-basis:clamp(125px,11vw,176px)}}
+@media(max-width:700px){#Games[data-layout="cinema"] .gameCard{flex-basis:138px}}
+
+#Games[data-layout="cinema"] #gameList:has(+ #gameEmpty:not([hidden])){display:none}
+#Games[data-layout="cinema"] #gameSearchDock:has(#search:not(:placeholder-shown)) #gameSearchToggle{border-color:var(--accent)}
+
+/* Native image proportions, edge-to-edge; no enlargement filter on landscape art. */
+#gameHoverBackdrop:not(.poster-preview) #gameHoverImage{object-fit:cover;object-position:center;image-rendering:auto;filter:none;transform:none}

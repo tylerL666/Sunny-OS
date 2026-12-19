@@ -47,7 +47,7 @@ $('browserChat').onclick=()=>chatButton.click()
 function siteTheme(){return Object.fromEntries(['base','surface','ice'].map(k=>[k,getComputedStyle(document.body).getPropertyValue('--'+k).trim()]))}
 let gameScanned=false
 function show(page){
- if(page!=='Games')window.sunnyClearGameHover?.()
+ if(page!=='Games'){window.sunnyClearGameHover?.();window.sunnyCloseGameControls?.()}
  document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==page)
  document.querySelectorAll('aside [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page))
  $('title').textContent=page;scrollTo(0,0)
@@ -234,7 +234,7 @@ async function paintGame(job){
  let wide=null
  function display(item){
   card.classList.add('loaded');img.classList.toggle('wide',img.naturalWidth>img.naturalHeight)
-  job.artSource=item;job.select.title=item.source?'Artwork: '+item.source:'Select '+g.title
+  job.artSource=item;job.select.title=gameLayout==='grid'&&item.source?'Artwork: '+item.source:''
   setFeatureArt(job)
   if(hoverWanted===job&&!$('gameHoverBackdrop').classList.contains('visible'))previewLoadedCover(job)
  }
@@ -273,6 +273,13 @@ async function paintGame(job){
 }
 let hoverWanted=null,hoverTimer=null,hoverToken=0,hoverBusy=false,hoverProbe=null,hoverRelease=null
 let gameLayout=read('gameLayout','cinema')==='grid'?'grid':'cinema'
+function toggleGameControls(open){$('Games').classList.toggle('library-menu-open',!!open)}
+window.sunnyCloseGameControls=()=>toggleGameControls(false)
+function setGameSearch(open,focus=false){
+ $('gameSearchDock').classList.toggle('search-open',!!open)
+ $('gameSearchToggle').setAttribute('aria-expanded',String(!!open))
+ if(open&&focus)$('search').focus?.()
+}
 function clearGameHover(){
  hoverWanted=null;hoverToken++;clearTimeout(hoverTimer);clearTimeout(hoverRelease)
  if(hoverProbe){hoverProbe.removeAttribute('src');hoverProbe=null}
@@ -305,6 +312,9 @@ window.sunnyRestoreGameScene=restoreGameScene
 function setGameLayout(value,remember=true){
  gameLayout=value==='grid'?'grid':'cinema'
  $('Games').dataset.layout=gameLayout
+ toggleGameControls(false)
+ setGameSearch(gameLayout==='grid'||!!$('search').value)
+ for(const job of gameCards.values())job.select.title=gameLayout==='grid'&&job.artSource?.source?'Artwork: '+job.artSource.source:''
  $('gameLayout').textContent=gameLayout==='cinema'?'Grid view':'Cinema view'
  $('gameLayout').setAttribute('aria-pressed',String(gameLayout==='grid'))
  $('gamePrev').hidden=$('gameNext').hidden=gameLayout==='grid'
@@ -320,6 +330,7 @@ async function runGameHover(){
  if($('onlineArt').checked&&safeGameArt(hoverWanted.heroArt)){showGameHero(hoverWanted.heroArt);return}
  const job=hoverWanted,token=hoverToken,g=job.g
  hoverBusy=true
+ let bestHeroScore=0
  const valid=()=>token===hoverToken&&hoverWanted===job&&job.card.isConnected&&!$('Games').hidden&&$('onlineArt').checked&&($('gameHoverArt').checked||gameLayout==='cinema'&&selectedJob===job)
  async function hero(item){
   if(!valid()||!safeGameArt(item))return false
@@ -328,13 +339,16 @@ async function runGameHover(){
   try{
    await Promise.race([img.decode(),new Promise((_,bad)=>{timer=setTimeout(()=>bad(Error('Image timed out')),4000)})])
    if(!valid()||img.naturalWidth<640||img.naturalWidth/img.naturalHeight<1.4)return false
-   job.heroArt=item;showGameHero(item);return true
+   // Prefer enough native pixels to fill the 1080p secondary display without stretching.
+   const score=Math.min(img.naturalWidth/1920,img.naturalHeight/1080)
+   if(score>bestHeroScore){bestHeroScore=score;job.heroArt={...item,width:img.naturalWidth,height:img.naturalHeight};showGameHero(job.heroArt)}
+   return score>=1
   }catch{return false}
   finally{clearTimeout(timer);if(hoverProbe===img)hoverProbe=null}
  }
  try{
   if(await hero(g.publisherArt?.hero))return
-  if(/^\d{1,10}$/.test(g.steamId))for(const cdn of ['shared','shared.fastly'])if(await hero(steamArtwork(g.steamId,'library_hero.jpg',cdn)))return
+  if(/^\d{1,10}$/.test(g.steamId))for(const file of ['library_hero_2x.jpg','library_hero.jpg'])for(const cdn of ['shared','shared.fastly'])if(await hero(steamArtwork(g.steamId,file,cdn)))return
   if(!valid())return
   const alternate=await lookupGameArt(g.title)
   for(const item of (Array.isArray(alternate.heroes)?alternate.heroes:[]))if(await hero(item))return
@@ -364,9 +378,9 @@ function selectGame(g,remember=true){
  if(gameLayout==='cinema'){restoreGameScene();if(previous!==selectedJob)card.scrollIntoView?.({block:'nearest',inline:'nearest'})}
 }
 const launchingGames=new Set()
-async function launchGame(g){
+async function launchGame(g,explicitGesture=false){
  if(!g||launchingGames.has(g.id))return
- if(!g.path&&!confirm('Launch '+g.title+'?\n'+g.source))return
+ if(!g.path&&!explicitGesture&&!confirm('Launch '+g.title+'?\n'+g.source))return
  launchingGames.add(g.id)
  if(g.source==='Battle.net')toast('Starting '+g.title+' through Battle.net…')
  try{
@@ -410,8 +424,11 @@ function renderGames(){
   const key=gamePolicy.key(g),card=make('div','gameCard'),cover=make('div','poster'),img=make('img'),select=make('button','posterSelect')
   const name=make('strong','',g.title),play=make('button','launch',''),label=make('small','gameLauncher',gameLabel(g)),title=make('div','gameTitle')
   img.alt='';img.referrerPolicy='no-referrer';img.decoding='async'
-  select.type=play.type='button';select.setAttribute('aria-label','Select '+g.title);select.setAttribute('aria-pressed','false')
-  select.onclick=()=>selectGame(g)
+  select.type=play.type='button';select.setAttribute('aria-label','Select '+g.title+'; Enter or double-click to play; right-click for options');select.setAttribute('aria-pressed','false')
+  select.onclick=()=>{toggleGameControls(false);selectGame(g)}
+  select.addEventListener('dblclick',e=>{if(gameLayout==='cinema'){e.preventDefault();selectGame(g);launchGame(g,true)}})
+  select.addEventListener('keydown',e=>{if(gameLayout==='cinema'&&e.key==='Enter'){e.preventDefault();selectGame(g);launchGame(g,true)}})
+  card.addEventListener('contextmenu',e=>{if(gameLayout==='cinema'){e.preventDefault();e.stopPropagation();selectGame(g);toggleGameControls(true)}})
   play.title='Play '+g.title;play.setAttribute('aria-label',play.title);play.textContent='▶';play.onclick=()=>{selectGame(g);launchGame(g)}
   name.title=g.title
   cover.style.setProperty('--tone',185+[...g.title].reduce((n,c)=>n+c.charCodeAt(0),0)%105)
@@ -430,6 +447,11 @@ $('gameHoverArt').onchange=()=>{save('gameHoverArt',$('gameHoverArt').checked);c
 $('gameLayout').onclick=()=>setGameLayout(gameLayout==='cinema'?'grid':'cinema')
 $('gamePrev').onclick=()=>scrollGameShelf(-1)
 $('gameNext').onclick=()=>scrollGameShelf(1)
+$('gameSearchToggle').onclick=()=>setGameSearch(!$('gameSearchDock').classList.contains('search-open'),true)
+$('gameMenuClose').onclick=()=>toggleGameControls(false)
+$('Games').addEventListener('contextmenu',e=>{if(gameLayout==='cinema'&&!$('gameControlPanel').contains(e.target)){e.preventDefault();toggleGameControls(true)}})
+$('Games').addEventListener('keydown',e=>{if(gameLayout==='cinema'&&e.key==='Escape'){toggleGameControls(false);if($('gameSearchDock').classList.contains('search-open')){setGameSearch(false);if($('search').value){$('search').value='';filterGameCards()}}}})
+$('gameList').addEventListener('wheel',e=>{const shelf=$('gameList');if(gameLayout==='cinema'&&Math.abs(e.deltaY)>Math.abs(e.deltaX)&&shelf.scrollWidth>shelf.clientWidth){e.preventDefault();shelf.scrollLeft+=e.deltaY}},{passive:false})
 setGameLayout(gameLayout,false)
 $('gameSort').value=read('gameSort','name');if(!$('gameSort').value)$('gameSort').value='name'
 $('gameSort').onchange=()=>{save('gameSort',$('gameSort').value);filterGameCards()}

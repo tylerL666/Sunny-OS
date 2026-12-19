@@ -24,7 +24,7 @@ test('recent launches retain bounded valid timestamps',()=>{
 test('game card selection is separate from launch and cover work is resource bounded',()=>{
  const ui=read('web/ui.js'),html=read('web/index.html');
  assert.ok(html.indexOf('/game-policy.js')<html.indexOf('/ui.js'));
- assert.match(ui,/select\.onclick=\(\)=>selectGame\(g\)/);
+ assert.match(ui,/select\.onclick=\(\)=>\{toggleGameControls\(false\);selectGame\(g\)\}/);
  assert.match(ui,/play\.onclick=\(\)=>\{selectGame\(g\);launchGame\(g\)\}/);
  assert.match(ui,/activeCovers<3/);
  assert.match(ui,/await tryGameImage\(job,url\)/);
@@ -85,7 +85,7 @@ test('hover renders loaded art immediately even offline; online hero replaces it
  assert.equal(ids.get('gameHoverImage').src,'blob:local-cover');
  context.clearGameHover();
  ids.get('onlineArt').checked=true;
- context.Image=class{decode(){return Promise.resolve()} get naturalWidth(){return 1600} get naturalHeight(){return 900}};
+ context.Image=class{decode(){return Promise.resolve()} get naturalWidth(){return 1920} get naturalHeight(){return 1080}};
  context.queueGameHover(loaded);
  await context.runGameHover();
  assert.equal(ids.get('gameHoverImage').src,'https://images.gog-statics.com/hero.jpg');
@@ -141,4 +141,42 @@ test('cinematic layout uses a transparent hero and horizontal lazy-loaded shelf'
  assert.match(css,/data-layout="cinema"[^{}]*#gameList\s*\{[^}]*overflow-x:auto/);
  assert.match(css,/data-layout="cinema"[^{}]*\.gameFeature:not\(\[hidden\]\)[^{}]*\{[^}]*background:none/);
  assert.match(css,/data-layout="cinema"[^{}]*\.gameFeatureVisual\{display:none/);
+});
+
+test('cinema has expandable search, hidden options, and explicit double-click launch',()=>{
+ const vm=require('node:vm'),{boot}=require('./startup-smoke.cjs');
+ const {context,ids,games}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
+ games.onclick();
+ assert.equal(ids.get('gameSearchDock').classList.contains('search-open'),false);
+ ids.get('gameSearchToggle').onclick();
+ assert.equal(ids.get('gameSearchDock').classList.contains('search-open'),true);
+ ids.get('gameSearchToggle').onclick();
+ assert.equal(ids.get('gameSearchDock').classList.contains('search-open'),false);
+ context.testGame={...steam,title:'Test game'};
+ vm.runInContext('added=[testGame];renderGames();window.launches=[];launchGame=(g,gesture)=>launches.push([g.title,gesture])',context);
+ const card=ids.get('gameList').children[0],select=card.coverJob.select;
+ select.onclick();
+ assert.equal(context.launches.length,0);
+ select.events.dblclick({preventDefault(){}});
+ assert.equal(context.launches.length,1);assert.equal(context.launches[0][0],'Test game');assert.equal(context.launches[0][1],true);
+ select.events.keydown({key:'Enter',preventDefault(){}});
+ assert.equal(context.launches.length,2);
+ card.events.contextmenu({preventDefault(){},stopPropagation(){}});
+ assert.equal(ids.get('Games').classList.contains('library-menu-open'),true);
+ ids.get('gameMenuClose').onclick();
+ assert.equal(ids.get('Games').classList.contains('library-menu-open'),false);
+});
+test('cinema uses square tiles, does not show a featured panel or game buttons by default',()=>{
+ const css=read('web/games.css'),html=read('web/index.html');
+ assert.match(css,/#Games\[data-layout="cinema"\] #gameControlPanel\{display:none\}/);
+ assert.match(css,/data-layout="cinema"[^{}]*\.gameCard \.poster\{aspect-ratio:1/);
+ assert.match(css,/data-layout="cinema"[^{}]*\.gameCard \.gameFoot\{display:none/);
+ assert.match(html,/id="gameSearchToggle"[^>]*aria-expanded="false"/);
+});
+
+test('cinema prefers true 1080p-or-better hero images without stretching',()=>{
+ const ui=read('web/ui.js'),css=read('web/games.css');
+ assert.match(ui,/naturalWidth\/1920,img.naturalHeight\/1080/);
+ assert.match(ui,/library_hero_2x.jpg/);
+ assert.match(css,/#gameHoverImage\{width:100%;height:100%;object-fit:cover;object-position:center/);
 });

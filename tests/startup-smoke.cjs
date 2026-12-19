@@ -3,9 +3,9 @@ const assert=require('node:assert/strict'),vm=require('node:vm');
 function boot(ui,html,policy,compact,inspect=false){
  const ids=new Map(),classes=()=>{const values=new Set();return {contains:k=>values.has(k),add:(...ks)=>ks.forEach(k=>values.add(k)),remove:(...ks)=>ks.forEach(k=>values.delete(k)),toggle(k,on){if(on===undefined)on=!values.has(k);on?values.add(k):values.delete(k);return on}}};
  function element(id=''){
-  const e={id,dataset:{},style:{setProperty(){},getPropertyValue(){return ''}},classList:classes(),hidden:false,children:[],value:'',textContent:'',
+  const e={id,dataset:{},events:{},isConnected:true,style:{setProperty(){},getPropertyValue(){return ''}},classList:classes(),hidden:false,children:[],value:'',textContent:'',
    append(...nodes){this.children.push(...nodes)},prepend(...nodes){this.children.unshift(...nodes)},replaceChildren(...nodes){this.children=nodes},
-   addEventListener(){},setAttribute(){},removeAttribute(){},getAttribute(){return null},querySelector(){return null},closest(){return null},add(){},
+   addEventListener(type,fn){this.events[type]=fn},setAttribute(){},removeAttribute(){},getAttribute(){return null},querySelector(selector){for(const child of this.children){if(child.className?.split(' ').includes(selector.slice(1)))return child;const nested=child.querySelector?.(selector);if(nested)return nested}return null},contains(node){return this===node||this.children.some(c=>c.contains?.(node))},closest(){return null},add(){},
    get firstChild(){return this.children[0]||element()},get lastChild(){return this.children.at(-1)||element()}};
   Object.defineProperty(e,'innerHTML',{set(){e.children=[element()]}});
   return e;

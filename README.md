@@ -8,13 +8,13 @@
 <p align="center">A cinematic, EVA-inspired Windows companion built for a second monitor, a controller, and everyday PC use.</p>
 
 <p align="center">
-  <a href="https://github.com/tylerL666/Sunny-OS/releases/tag/v8.2.0"><img alt="Beta 8.2.0" src="https://img.shields.io/badge/Beta-8.2.0-8edaff?style=flat-square"></a>
+  <a href="https://github.com/tylerL666/Sunny-OS/releases/tag/v8.2.1"><img alt="Beta 8.2.1" src="https://img.shields.io/badge/Beta-8.2.1-8edaff?style=flat-square"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Platform-Windows%20x64-334155?style=flat-square">
   <img alt="Release checks" src="https://img.shields.io/badge/Checks-Windows%20CI-238636?style=flat-square">
 </p>
 
 <p align="center">
-  <a href="https://github.com/tylerL666/Sunny-OS/releases/download/v8.2.0/SunnyOS-Setup.exe"><strong>Download SunnyOS Setup 8.2.0 Beta</strong></a> ·
+  <a href="https://github.com/tylerL666/Sunny-OS/releases/download/v8.2.1/SunnyOS-Setup.exe"><strong>Download SunnyOS Setup 8.2.1 Beta</strong></a> ·
   <a href="docs/GETTING_STARTED.md">Installation guide</a> ·
   <a href="docs/DEVELOPMENT.md">Development history</a> ·
   <a href="https://github.com/tylerL666/Sunny-OS/issues">Report an issue</a>
@@ -29,7 +29,7 @@ SunnyOS is a Windows desktop application, not a replacement operating system. It
 | | |
 |---|---|
 | **Recommended system** | Windows 11, 64-bit (x64). Other configurations are not guaranteed. |
-| **Download** | [SunnyOS-Setup.exe — 8.2.0 Beta](https://github.com/tylerL666/Sunny-OS/releases/download/v8.2.0/SunnyOS-Setup.exe) · [Portable ZIP](https://github.com/tylerL666/Sunny-OS/releases/download/v8.2.0/SunnyOS.zip) |
+| **Download** | [SunnyOS-Setup.exe — 8.2.1 Beta](https://github.com/tylerL666/Sunny-OS/releases/download/v8.2.1/SunnyOS-Setup.exe) · [Portable ZIP](https://github.com/tylerL666/Sunny-OS/releases/download/v8.2.1/SunnyOS.zip) |
 | **Dependencies** | Windows PowerShell 5.1, .NET Framework 4.8 / x64 compiler, Microsoft Edge WebView2 Runtime. |
 | **Disk space** | Allow at least 1 GB free for extraction, builds and update rollback. |
 | **Optional** | Second monitor, standard-mapped Xbox or PlayStation controller, OpenRGB for supported lighting devices. |
@@ -95,12 +95,12 @@ The release ZIP is already usable without connecting a publisher. Do not use the
 
 ## Development status
 
-**8.2.0 — Harmony Edition**: improves HD artwork upgrades and low-resolution retries, avoids mixing stale embedded-player artwork with new track metadata, stabilizes synced lyrics during duration corrections, and adds session-local quarter-second lyric timing adjustment and line seeking. Velocity’s resource limits and Aurora’s visual design remain intact. Windows build, signed installer checks and 112 regression tests passed; live playback and catalog availability still require PC testing.
+**8.2.1 — Harmony Edition**: improves HD artwork upgrades and low-resolution retries, avoids mixing stale embedded-player artwork with new track metadata, stabilizes synced lyrics during duration corrections, and adds session-local quarter-second lyric timing adjustment and single-click line seeking. Velocity’s resource limits and Aurora’s visual design remain intact. Windows build, signed installer checks and 113 regression tests passed; live playback and catalog availability still require PC testing.
 
 Development milestones include the original dashboard, media and artwork integrations, EVA appearance, voice and phone link, signed release automation, cinematic gaming, controller support and the 7.4 interface polish. See the [development history](docs/DEVELOPMENT.md) for details.
 
 - **Current beta source:** [publish/beta](https://github.com/tylerL666/Sunny-OS/tree/publish/beta).
-- **Exact released source:** [v8.2.0](https://github.com/tylerL666/Sunny-OS/tree/v8.2.0).
+- **Exact released source:** [v8.2.1](https://github.com/tylerL666/Sunny-OS/tree/v8.2.1).
 - **Default branch:** the original 6.8.8 source snapshot is retained here alongside this project overview; download the release for the current app.
 
 ## Privacy, limitations & credits

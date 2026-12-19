@@ -66,3 +66,27 @@ body.inLibrary #musicTabs{display:grid;grid-template-columns:minmax(0,1fr) auto 
 body.inLibrary #musicTabs>div:first-child{grid-column:2;justify-self:center;flex-wrap:nowrap}
 body.inLibrary #musicTools{grid-column:3;justify-self:end;min-width:0;justify-content:flex-end}
 @media(max-width:1250px){body.inLibrary #musicTabs{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}body.inLibrary #musicTools{grid-column:1/-1;grid-row:2;justify-self:end}}
+
+
+/* 7.4 unified layout and focus treatment, with no permanent new UI chrome. */
+body{--sun-focus:color-mix(in srgb,var(--ice) 80%,white)}
+:where(button,a,input,textarea,select,summary):focus-visible{outline:2px solid var(--sun-focus);outline-offset:3px}
+#Settings .preferenceNav{position:sticky;top:8px;z-index:3;background:color-mix(in srgb,var(--base) 94%,var(--surface))}
+#Settings>article{max-width:1200px;margin-inline:auto}
+#Settings .preferenceNav{max-width:1200px;margin-inline:auto}
+#Settings details>summary{font-weight:600;padding-block:9px}
+#Settings details[open]>summary{margin-bottom:8px}
+#Settings .option{min-height:44px;padding-block:9px}
+body:not(.quiet) #Settings>article:not([hidden]){animation:sunny-settings-in .18s ease-out both}
+@keyframes sunny-settings-in{from{opacity:.75;transform:translateY(5px)}to{opacity:1;transform:none}}
+#Overview #hero h1{font-size:clamp(27px,3.2vw,52px);max-width:26ch;text-wrap:balance}
+#Overview #hero .buttons{flex-wrap:wrap}
+#Overview .stat{min-width:0;overflow:hidden}
+#Overview .stat small{overflow-wrap:anywhere}
+#cinematic .trackInfo h1{overflow-wrap:anywhere;hyphens:auto;text-wrap:balance}
+#cinematic .trackInfo #album{overflow-wrap:anywhere}
+#lyricsPanel #lyricsLines:focus-visible{outline:2px solid var(--sun-focus);outline-offset:-2px}
+#upStatus{min-height:1.5em}
+#upNotes{line-height:1.65}
+@media(max-width:760px){#Settings .preferenceNav{top:0;scrollbar-width:thin}}
+@media(prefers-reduced-motion:reduce){body:not(.quiet) #Settings>article:not([hidden]){animation:none}}

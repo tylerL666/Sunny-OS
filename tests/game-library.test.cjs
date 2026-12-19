@@ -308,9 +308,9 @@ test('cinema hides confirmed missing or landscape covers but grid retains launch
  const {boot}=require('./startup-smoke.cjs');
  const {context,ids,element,games}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
  games.onclick();
- const missing={card:element(),status:'done',filterMatch:true,portraitCover:false};
- const pending={card:element(),status:'loading',filterMatch:true,portraitCover:false};
- const ready={card:element(),status:'done',filterMatch:true,portraitCover:true};
+ const missing={card:element(),select:element(),status:'done',filterMatch:true,portraitCover:false};
+ const pending={card:element(),select:element(),status:'loading',filterMatch:true,portraitCover:false};
+ const ready={card:element(),select:element(),status:'done',filterMatch:true,portraitCover:true};
  assert.equal(context.isPortraitCover({naturalWidth:600,naturalHeight:900}),true);
  assert.equal(context.isPortraitCover({naturalWidth:616,naturalHeight:353}),false);
  assert.equal(context.isPortraitCover({naturalWidth:128,naturalHeight:192}),false);

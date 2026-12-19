@@ -207,3 +207,15 @@ body:has(#Games[data-layout="cinema"]:not([hidden])) main>header{text-shadow:0 1
 #Games[data-layout="cinema"] .gameCard.scene-active .poster img{filter:none;outline:1px solid #ffffff52;outline-offset:-1px}
 @keyframes sunny-cover-in{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){#Games[data-layout="cinema"] .gameCard.portrait-ready .poster{transition:none;animation:none}#Games[data-layout="cinema"] .gameCard.scene-active .poster{transform:none}}
+
+
+/* Seamless artwork framing: feather the actual image boundary, not a rectangular blurred band. */
+#gameHoverBackdrop.hero-fit:not(.poster-preview) #gameHoverImage{
+ mask-image:linear-gradient(90deg,transparent var(--hero-edge),#000 calc(var(--hero-edge) + var(--hero-feather,5%)),#000 calc(100% - var(--hero-edge) - var(--hero-feather,5%)),transparent calc(100% - var(--hero-edge)))
+}
+#gameHoverBackdrop.hero-fit.hero-wide:not(.poster-preview) #gameHoverImage{
+ mask-image:linear-gradient(180deg,transparent var(--hero-edge),#000 calc(var(--hero-edge) + var(--hero-feather,5%)),#000 calc(100% - var(--hero-edge) - var(--hero-feather,5%)),transparent calc(100% - var(--hero-edge)))
+}
+#gameHoverBackdrop.hero-fit::before{filter:blur(32px) brightness(.64);transform:scale(1.10)}
+#Games[data-layout="cinema"] #gameSearchToggle:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#Games[data-layout="cinema"] #gameList{scroll-padding-inline:14px}

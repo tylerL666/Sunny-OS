@@ -355,7 +355,7 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
             if(message.Count!=2||!message.ContainsKey("type")||!message.ContainsKey("action")||message["type"] as string!="sunny-controller-navigation")return;
             string action=message["action"] as string;
             if(action!="home"&&action!="tabPrev"&&action!="tabNext")return;
-            string[] tabs={"Overview","Performance","Storage","Frost","Media","Games","Comms","Reminders","Settings","Chat","Nexus"};
+            string[] tabs={"Overview","Performance","Storage","Frost","Media","Games","Comms","Reminders","Chat","Nexus","Settings"};
             string active=key=="Music"?"Media":key=="Discord"?"Comms":key=="Wallpaper"?"Frost":key;
             int index=Math.Max(0,Array.IndexOf(tabs,active));
             string target=action=="home"?"Overview":tabs[(index+(action=="tabPrev"?-1:1)+tabs.Length)%tabs.Length];

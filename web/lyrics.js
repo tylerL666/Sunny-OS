@@ -3,6 +3,7 @@
  const P=SunnyLyricsPolicy,button=$('lyricsToggle'),panel=$('lyricsPanel'),media=$('Media'),cinema=$('cinematic'),list=$('lyricsLines'),status=$('lyricsStatus'),source=$('lyricsSource'),online=$('onlineLyrics');
  const info='Online lookup sends current song details to LRCLIB. Use only lyrics you have permission to use.';
  const memory=new Map(),imports=new Map();
+ let manualUntil=0,manualWasActive=false;
  let enabled=false,timer,trackKey=null,generation=0,active=-2,lines=[],timed=false,request=null,blockedUntil=0,importKey='';
  const options=$('lyricsOptions');
  online.checked=read('onlineLyrics',false);
@@ -10,7 +11,7 @@
  const message=text=>{if(status.textContent!==text)status.textContent=text};
  function cachePut(map,key,value){map.delete(key);map.set(key,value);while(map.size>6)map.delete(map.keys().next().value)}
  function draw(item){
-   lines=item?.lines||[];timed=!!item?.timed;active=-2;list.replaceChildren();
+   lines=item?.lines||[];timed=!!item?.timed;active=-2;manualUntil=0;manualWasActive=false;list.replaceChildren();
    const fragment=document.createDocumentFragment();
    for(const line of lines){const el=document.createElement('div');el.className='lyricLine';el.textContent=line.text||'·';fragment.append(el)}
    list.append(fragment);list.scrollTop=0;
@@ -28,18 +29,24 @@
    if(current!==trackKey){trackKey=current;start(track);}
    if(timed&&lines.length&&track){
      const position=Math.min(track.length||Infinity,Math.max(0,(track.position||0)+(track.playing?(performance.now()-stamp)/1000*(track.rate||1):0)));
-     const i=P.currentLine(lines,position);
+     const i=P.currentLine(lines,position),manual=performance.now()<manualUntil;
+     if(manualWasActive&&!manual)active=-2;
+     manualWasActive=manual;
      if(i!==active){
        for(const el of list.querySelectorAll('.active,.near')){el.classList.remove('active','near');el.removeAttribute('aria-current')}
        active=i;
        for(const idx of [i-2,i-1,i+1,i+2])if(idx>=0&&idx<lines.length)list.children[idx].classList.add('near');
        if(i>=0){const el=list.children[i];el.classList.add('active');el.setAttribute('aria-current','true');
          const top=el.offsetTop-list.clientHeight*.5+el.offsetHeight/2;
-         list.scrollTo({top:Math.max(0,top),behavior:document.body.classList.contains('quiet')?'instant':'smooth'});
-       }else list.scrollTo({top:0,behavior:'instant'});
+         if(!manual)list.scrollTo({top:Math.max(0,top),behavior:document.body.classList.contains('quiet')?'instant':'smooth'});
+       }else if(!manual)list.scrollTo({top:0,behavior:'instant'});
      }
    }
  }
+ // Reading ahead should not be interrupted by each new synced line.
+ const browse=()=>{manualUntil=performance.now()+5000;manualWasActive=true};
+ list.addEventListener('wheel',browse,{passive:true});list.addEventListener('touchstart',browse,{passive:true});
+ list.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))browse()});
  function schedule(){
    clearTimeout(timer);
    if(!visible())return;
@@ -63,7 +70,7 @@
    try{
      const query=new URLSearchParams({track_name:t.title.slice(0,180),artist_name:t.artist.slice(0,180),duration:String(Math.round(t.length))});
      if(t.album)query.set('album_name',t.album.slice(0,180));
-     const response=await fetch('https://lrclib.net/api/get?'+query,{signal:controller.signal,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'X-User-Agent':'SunnyOS/7.2 (https://github.com/tylerL666/Sunny-OS)'}});
+     const response=await fetch('https://lrclib.net/api/get?'+query,{signal:controller.signal,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'X-User-Agent':'SunnyOS/7.4 (https://github.com/tylerL666/Sunny-OS)'}});
      if(response.status===429||response.status===503){
        const header=response.headers.get('Retry-After'),delay=Number(header);
        const seconds=header&&Number.isFinite(delay)?delay:header&&Number.isFinite(Date.parse(header))?Math.max(1,(Date.parse(header)-Date.now())/1000):60;
@@ -114,3 +121,4 @@
  const observer=new MutationObserver(sync);for(const el of [media,cinema])observer.observe(el,{attributes:true,attributeFilter:['hidden']});
  document.addEventListener('visibilitychange',sync);sync();
 })();
+

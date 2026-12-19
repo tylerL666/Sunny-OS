@@ -11,3 +11,7 @@
 #upCenter details{border-top:1px solid #ffffff20;margin-top:12px}
 #upHash{flex:1;min-width:180px}
 #upNotes{white-space:pre-wrap;max-height:180px;overflow:auto;padding:16px;background:#0003;border-radius:12px;margin-bottom:14px;overflow-wrap:anywhere}
+
+
+#upCenter[aria-busy=true] #upStatus::before{content:'';display:inline-block;width:12px;height:12px;margin-right:9px;vertical-align:-1px;border:2px solid #ffffff30;border-top-color:var(--ice);border-radius:50%;animation:sunny-update-spin .9s linear infinite}
+@keyframes sunny-update-spin{to{transform:rotate(360deg)}}

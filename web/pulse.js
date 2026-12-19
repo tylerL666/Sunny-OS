@@ -33,6 +33,7 @@
      if(!media.querySelector(':focus-visible')&&!dragging&&!held)media.classList.add('resting');
    },4000);
  }
+ window.sunnyWakeControls=wake;
  const settings=$('Settings'),meter=$('signalMeter'),status=$('signalStatus'),gain=$('pulseGain');
  let baseline=0,previous=0,unchanged=0,serial=0,lastGood=0;
  gain.value=String(Math.min(150,Math.max(25,Number(read('pulseGain',100))||100)));
@@ -109,3 +110,4 @@
  for(const event of ['pointerup','pointercancel','blur'])window.addEventListener(event,()=>{held=false;if(open)wake()});
  sync();
 })();
+

@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
  const slot=$('musicSlot'), tabs=$('musicTabs'), mini=document.querySelector('.thirdMiniPanel')
- let library=false,frame=0,last='',mounted=false
+ let library=false,preferred=read('musicView','library')!=='cinema',frame=0,last='',mounted=false
  function schedule(){if(!frame)frame=requestAnimationFrame(layout)}
  function layout(){
   frame=0
@@ -17,7 +17,8 @@
   last=token;mounted=data.visible;if(mounted)window.musicStarted=true
   api('musiclayout',data).catch(e=>{last='';mounted=false;$('musicStatus').textContent=e.message})
  }
- function mode(on){
+ function mode(on,remember=false){
+  if(remember){preferred=!!on;save('musicView',on?'library':'cinema')}
   if(document.body.classList.contains('immersive'))$('immersive').click()
   library=on
   $('cinematic').hidden=on;slot.hidden=!on;$('musicTools').hidden=!on
@@ -26,9 +27,10 @@
   document.body.classList.toggle('inLibrary',on)
   scrollTo(0,0);schedule()
  }
- window.resonance=on=>{if(on){if(document.body.classList.contains('immersive'))$('immersive').click();mode(true)}else{library=false;document.body.classList.remove('inLibrary');layout()}}
- $('musicHome').onclick=$('yt').onclick=$('externalMusic').onclick=()=>mode(true)
- $('cinema').onclick=()=>mode(false)
+ window.resonance=on=>{if(on){if(document.body.classList.contains('immersive'))$('immersive').click();mode(preferred)}else{library=false;document.body.classList.remove('inLibrary');layout()}}
+ $('musicHome').onclick=$('yt').onclick=$('externalMusic').onclick=()=>mode(true,true)
+ $('cinema').onclick=()=>mode(false,true)
+ window.sunnyOpenNowPlaying=()=>{show('Media');mode(false,true)}
  for(const b of tabs.querySelectorAll('[data-tool]'))b.onclick=()=>{
   if(b.dataset.tool==='reload'&&!mounted){last='';schedule();return}
   if(b.dataset.tool==='close')window.musicStarted=false;command('musicaction',{action:b.dataset.tool})
@@ -41,3 +43,4 @@
  if(mini)mo.observe(mini,{attributes:true,attributeFilter:['hidden']})
  addEventListener('resize',schedule);addEventListener('scroll',schedule)
 })()
+

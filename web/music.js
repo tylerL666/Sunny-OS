@@ -208,7 +208,7 @@ function drawMusic(data,problem=''){
  else if(retry)refreshCover();
  const off=!$('listen').checked
  document.body.classList.toggle('playing',!!t?.playing)
- textOf('mediaState',t?(t.playing?'NOW PLAYING':'PAUSED')+'   /   '+t.name.toUpperCase():off?'DETECTION OFF':'STANDBY')
+ textOf('mediaState',t?(t.playing?'NOW PLAYING':'PAUSED')+'   /   '+String(t.name||'Media').toUpperCase():off?'DETECTION OFF':'STANDBY')
  textOf('songTitle',t?.title||(off?'Music detection off':'Ready to listen?'))
  textOf('shortTitle',t?.title||'Media center')
  textOf('shortArtist',t?.artist||t?.name||'Open player ↗')
@@ -238,6 +238,10 @@ setInterval(async()=>{
    if(SunnyArtPolicy.newPlayerArt(track.urls,m.urls)){
     track={...track,urls:m.urls};
     if(!customURL&&bestKind!=='catalog')refreshCover(true,true)
+   }
+   // The fast player sample also follows scrubs and external seek commands.
+   if(!dragging&&Number.isFinite(m.position)&&m.position>=0&&Number.isFinite(m.length)&&m.length>0){
+    track={...track,position:m.position,length:m.length,rate:Number.isFinite(m.rate)&&m.rate>0?m.rate:1};stamp=performance.now()
    }
    prepareNext(m);return
   }
@@ -275,6 +279,7 @@ async function refreshMusic(){
 }
 async function control(key,ratio=0){
  if(['mute','down','up'].includes(key)){command('media',{key});return}
+ serial++;
  if(['next','prev'].includes(key))fastPollUntil=performance.now()+1800
  try{
   if(track?.id==='embedded')await api('transport',{action:key,ratio})
@@ -293,3 +298,4 @@ $('listen').onchange=()=>{save('listen',$('listen').checked);clearNext();serial+
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMusic()})
 setInterval(()=>{if(!document.hidden&&track?.playing&&(!$('Media').hidden||!$('Overview').hidden))progress()},500)
 refreshMusic()
+

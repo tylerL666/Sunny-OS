@@ -49,11 +49,11 @@ let gameScanned=false
 function show(page){
  if(page!=='Games'){window.sunnyClearGameHover?.();window.sunnyCloseGameControls?.()}
  document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==page)
- document.querySelectorAll('aside [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page))
+ document.querySelectorAll('aside [data-page]').forEach(b=>{b.classList.toggle('active',b.dataset.page===page);b.setAttribute('aria-current',b.dataset.page===page?'page':'false')})
  $('title').textContent=page;scrollTo(0,0)
  if(window.resonance)window.resonance(page==='Media')
  if(page==='Comms')command('discord',siteTheme());
- if(page==='Settings'){window.selectPreferences?.('updates');getPrefs()}
+ if(page==='Settings'){getPrefs()}
  if(window.refreshTelemetry)window.refreshTelemetry()
  if(page==='Games'){if(!gameScanned)loadGames();else window.sunnyRestoreGameScene?.()}
 }
@@ -109,7 +109,7 @@ function chart(vals){
 }
 function stats(data){
  window.linkStats?.(data)
- const {cpu,gpu,ram,drives}=data
+ const {cpu,gpu,ram}=data,drives=Array.isArray(data.drives)?data.drives:[]
  const v=[['CPU',cpu,(data.name||'CPU unavailable').replace('AMD ','').split(' 12-Core')[0],data.name],['GPU',gpu?.load,gpu?gpu.name.replace('NVIDIA GeForce ','')+' · '+(gpu.temp??'—')+' °C':'No NVIDIA reading',gpu?gpu.name+' · '+(gpu.temp??'—')+' °C · '+(gpu.used??'—')+' / '+(gpu.total??'—')+' GB VRAM':'No NVIDIA reading'],['RAM',ram?.load,ram?ram.used+' / '+ram.total+' GB':'Memory unavailable']]
  for(const [k,n] of v)if(Number.isFinite(n)){histories[k].push(n);if(histories[k].length>30)histories[k].shift()}
  for(const id of ['stats','detail']){
@@ -132,7 +132,7 @@ function stats(data){
   const wrap=$(id);if(wrap.dataset.drives===JSON.stringify(drives))continue;wrap.dataset.drives=JSON.stringify(drives);wrap.replaceChildren()
   if(!drives.length)wrap.append(make('p','','No local drives reported.'))
   for(const d of drives){
-   const pct=d.free/d.total*100,b=make('button','drive'),line=make('div','line'),track=make('div','track'),bar=make('span',pct<10?'low':'')
+   const pct=Number.isFinite(d.free)&&Number.isFinite(d.total)&&d.total>0?Math.max(0,Math.min(100,d.free/d.total*100)):0,b=make('button','drive'),line=make('div','line'),track=make('div','track'),bar=make('span',pct<10?'low':'')
    b.title='Open '+d.drive+' in Explorer';line.append(make('span','',d.drive),make('small','',d.free+' GB free of '+d.total+' GB'));bar.style.width=(100-pct)+'%';track.append(bar);b.append(line,track);b.onclick=()=>command('drive',{drive:d.drive});wrap.append(b)
   }
  }
@@ -233,6 +233,7 @@ function isPortraitCover(img){
 function syncCoverVisibility(job){
  job.card.hidden=job.filterMatch===false||gameLayout==='cinema'&&job.status==='done'&&!job.portraitCover
  job.card.classList.toggle('portrait-ready',!!job.portraitCover)
+ job.select.tabIndex=gameLayout==='cinema'&&!job.portraitCover?-1:0
 }
 function updateGameEmpty(){
  const matching=[...gameCards.values()].filter(job=>job.filterMatch!==false)
@@ -248,7 +249,7 @@ function settleGameCover(job){
   if(job.card.hidden&&(selectedJob===job||hoverWanted===job)){
    const ready=[...$('gameList').children].map(card=>card.coverJob).find(j=>j&&j.portraitCover&&!j.card.hidden)
    if(ready)selectGame(ready.g,false);else{clearGameHover();if(selectedJob===job)selectGame(null,false)}
-  }else if(job.portraitCover&&!selectedJob)selectGame(job.g,false)
+  }else if(job.portraitCover&&!job.card.hidden&&!selectedJob)selectGame(job.g,false)
   scheduleWarmHeroes()
  }
 }
@@ -261,7 +262,7 @@ function lookupExactSteamId(title){
  const promise=api('artsearch',{query:title}).then(({items})=>{
   const ids=[...new Set((Array.isArray(items)?items:[]).filter(x=>norm(x.title)===norm(title)&&/^\d{1,10}$/.test(x.steamId)).map(x=>x.steamId))]
   return ids.length===1?ids[0]:null
- }).catch(()=>null)
+ }).catch(()=>{exactSteamCache.delete(key);return null})
  exactSteamCache.set(key,promise)
  if(exactSteamCache.size>180)exactSteamCache.delete(exactSteamCache.keys().next().value)
  return promise
@@ -324,9 +325,9 @@ function setGameSearch(open,focus=false){
  if(open&&focus)$('search').focus?.()
 }
 function clearGameHover(){
- hoverWanted?.card.classList.remove('scene-active');hoverWanted=null;hoverToken++;clearTimeout(hoverTimer);clearTimeout(hoverRelease)
+ hoverWanted?.card.classList.remove('scene-active');hoverWanted=null;currentHero=null;hoverToken++;clearTimeout(hoverTimer);clearTimeout(hoverRelease)
  $('gameHoverBackdrop').classList.remove('visible')
- hoverRelease=setTimeout(()=>{if(!$('gameHoverBackdrop').classList.contains('visible'))$('gameHoverImage').removeAttribute('src')},350)
+ hoverRelease=setTimeout(()=>{if(!$('gameHoverBackdrop').classList.contains('visible')){$('gameHoverImage').removeAttribute('src');$('gameHoverBackdrop').style.setProperty('--hero-fill','none')}},350)
 }
 window.sunnyClearGameHover=()=>{clearGameHover();warmQueue=[];flushWarm();clearTimeout(warmTimer);warmTimer=null}
 function previewLoadedCover(job){
@@ -337,13 +338,29 @@ function previewLoadedCover(job){
 function updateHeroSource(){
  const item=selectedJob?.heroArt,button=$('gameHeroSource');button.hidden=!item?.page;button.textContent=item?.page?'Background: '+item.source+(item.artist?' · '+item.artist:''):'Background source'
 }
-function showGameHero(item){
- const background=$('gameHoverImage');background.src=item.url;background.title='Artwork: '+item.source+(item.artist?' · '+item.artist:'')
- const backdrop=$('gameHoverBackdrop'),ratio=item.width/item.height
- backdrop.classList.toggle('hero-fit',Number.isFinite(ratio)&&(ratio>2.15||ratio<1.55))
- if(backdrop.classList.contains('hero-fit')&&safeHeroArt(item))backdrop.style.setProperty('--hero-fill','url('+JSON.stringify(item.url)+')')
+let currentHero=null
+function fitGameHero(){
+ if(!currentHero)return
+ const backdrop=$('gameHoverBackdrop'),ratio=currentHero.width/currentHero.height
+ const screenRatio=(window.innerWidth||1920)/(window.innerHeight||1080)
+ const fit=Number.isFinite(ratio)&&(ratio>screenRatio*1.21||ratio<screenRatio*.87)
+ backdrop.classList.toggle('hero-fit',fit)
+ backdrop.classList.toggle('hero-wide',fit&&ratio>screenRatio)
+ const edge=fit?Math.max(0,(1-Math.min(ratio/screenRatio,screenRatio/ratio))*50):0
+ backdrop.style.setProperty('--hero-edge',edge.toFixed(2)+'%')
+ backdrop.style.setProperty('--hero-feather',Math.min(5,(50-edge)*.35).toFixed(2)+'%')
+ if(fit&&safeHeroArt(currentHero))backdrop.style.setProperty('--hero-fill','url('+JSON.stringify(currentHero.url)+')')
  else backdrop.style.setProperty('--hero-fill','none')
+}
+window.addEventListener('resize',fitGameHero)
+function showGameHero(item){
+ currentHero=item
+ const background=$('gameHoverImage'),changed=background.src!==item.url;if(changed)background.src=item.url;background.title='Artwork: '+item.source+(item.artist?' · '+item.artist:'')
+ const backdrop=$('gameHoverBackdrop');fitGameHero()
  backdrop.classList.remove('poster-preview');backdrop.classList.add('visible');updateHeroSource()
+ if(changed&&!document.body.classList.contains('quiet')&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&background.animate){
+  background.getAnimations?.().forEach(a=>a.cancel());background.animate([{opacity:.72},{opacity:1}],{duration:170,easing:'ease-out'})
+ }
 }
 function dropWarm(job){const entry=warmHeroes.get(job);if(!entry)return;warmPixels-=entry.pixels;warmHeroes.delete(job);if(job.heroArt?.source==='Steam (local)'){delete job.heroArt;job.warmTried=false;job.localHeroChecked=false;job.heroComplete=false}}
 function flushWarm(){for(const job of [...warmHeroes.keys()])dropWarm(job)}
@@ -385,7 +402,7 @@ function warmGameHero(job){
    const img=await decodeHero(item,2800)
    if(!img||!stillNear(job))continue
    const candidate={...item,width:img.naturalWidth,height:img.naturalHeight}
-   if(heroScore(candidate)>=heroScore(job.heroArt)){job.heroArt=candidate;rememberWarm(job,img);if(hoverWanted===job&&!$('Games').hidden)showGameHero(candidate)}
+   if(heroScore(candidate)>=heroScore(job.heroArt)){job.heroArt=candidate;rememberWarm(job,img);if(hoverWanted===job&&!$('Games').hidden&&!job.card.hidden&&($('gameHoverArt').checked||selectedJob===job))showGameHero(candidate)}
    if(fullHDHero(candidate))break
   }
  })().catch(()=>{}).finally(()=>{job.warmTask=null;warmActive--;pumpWarmHeroes()})
@@ -449,7 +466,7 @@ async function runGameHover(){
  const job=hoverWanted,token=hoverToken,g=job.g
  hoverBusy++;job.heroLoading=true
  let bestHeroScore=safeHeroArt(job.heroArt)?Math.min(job.heroArt.width/1920,job.heroArt.height/1080)||0:0
- const valid=()=>token===hoverToken&&hoverWanted===job&&job.card.isConnected&&!$('Games').hidden&&$('onlineArt').checked&&($('gameHoverArt').checked||gameLayout==='cinema'&&selectedJob===job)
+ const valid=()=>token===hoverToken&&hoverWanted===job&&job.card.isConnected&&!job.card.hidden&&!$('Games').hidden&&$('onlineArt').checked&&($('gameHoverArt').checked||gameLayout==='cinema'&&selectedJob===job)
  async function hero(item){
   if(!valid()||!safeHeroArt(item))return false
   try{
@@ -554,7 +571,16 @@ function renderGames(){
   select.type=play.type='button';select.setAttribute('aria-label','Select '+g.title+'; Enter or double-click to play; right-click for options');select.setAttribute('aria-pressed','false')
   select.onclick=()=>{toggleGameControls(false);selectGame(g)}
   select.addEventListener('dblclick',e=>{if(gameLayout==='cinema'){e.preventDefault();selectGame(g);launchGame(g,true)}})
-  select.addEventListener('keydown',e=>{if(gameLayout==='cinema'&&e.key==='Enter'){e.preventDefault();selectGame(g);launchGame(g,true)}})
+  select.addEventListener('keydown',e=>{
+   if(gameLayout!=='cinema')return
+   if(e.key==='Enter'){e.preventDefault();selectGame(g);launchGame(g,true)}
+   else if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
+    const ready=[...w.children].filter(c=>!c.hidden&&c.coverJob?.portraitCover),i=ready.indexOf(card)
+    if(i<0)return
+    e.preventDefault();const next=ready[e.key==='Home'?0:e.key==='End'?ready.length-1:Math.max(0,Math.min(ready.length-1,i+(e.key==='ArrowLeft'?-1:1)))].coverJob
+    selectGame(next.g);next.select.focus?.()
+   }
+  })
   card.addEventListener('contextmenu',e=>{if(gameLayout==='cinema'){e.preventDefault();e.stopPropagation();selectGame(g);toggleGameControls(true)}})
   play.title='Play '+g.title;play.setAttribute('aria-label',play.title);play.textContent='▶';play.onclick=()=>{selectGame(g);launchGame(g)}
   name.title=g.title
@@ -586,7 +612,7 @@ function syncShelfScene(){
  let job=null
  if(shelfPointer&&shelfPointer.x>=r.left&&shelfPointer.x<=r.right&&shelfPointer.y>=r.top&&shelfPointer.y<=r.bottom){job=document.elementFromPoint?.(shelfPointer.x,shelfPointer.y)?.closest('.gameCard')?.coverJob}
  if(!job){const center=(r.left+r.right)/2;job=[...gameCards.values()].filter(j=>!j.card.hidden&&j.portraitCover&&j.card.getBoundingClientRect).map(j=>({job:j,r:j.card.getBoundingClientRect()})).filter(x=>x.r.right>r.left&&x.r.left<r.right).sort((a,b)=>Math.abs((a.r.left+a.r.right)/2-center)-Math.abs((b.r.left+b.r.right)/2-center))[0]?.job}
- if(job)queueGameHover(job)
+ if(job?.portraitCover)queueGameHover(job)
 }
 window.sunnyControllerGame=action=>{
  if($('Games').hidden||gameLayout!=='cinema')return false

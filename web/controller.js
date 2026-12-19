@@ -42,7 +42,7 @@
  const doc=root.document,embedded=!!root.__sunnyControllerEmbedded;
  const repeater=createRepeater();
  let focused=null,active=false,padIndex=null,originalOutline=null;
- const tabs=['Overview','Performance','Storage','Frost','Media','Games','Comms','Reminders','Settings','Chat','Nexus'];
+ const tabs=['Overview','Performance','Storage','Frost','Media','Games','Comms','Reminders','Chat','Nexus','Settings'];
  const selector='button,a[href],input:not([type=hidden]),textarea,select,summary,[role=button],[role=link],[role=menuitem],[role=tab],[role=option],[contenteditable=true],[tabindex]:not([tabindex="-1"])';
  function currentSection(){return doc.querySelector('main section:not([hidden])')}
  function visible(el){
@@ -107,6 +107,7 @@
  }
  function handle(action){
   active=true;
+  if(!embedded)root.sunnyWakeControls?.();
   const el=visible(focused)?focused:deepActive(),dialog=doc.querySelector('dialog[open]');
   if(action==='tabPrev'||action==='tabNext'){switchTab(action==='tabPrev'?-1:1);return}
   if(action==='home'){clearFocus();if(embedded)host('home');else show('Overview');return}

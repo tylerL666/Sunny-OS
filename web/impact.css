@@ -1,3 +1,15 @@
 .impactPanel{padding:clamp(24px,5vw,64px);min-height:260px;background:linear-gradient(135deg,color-mix(in srgb,var(--surface) 80%,transparent),color-mix(in srgb,var(--base) 90%,transparent));border:1px solid var(--border);border-radius:28px}.impactPanel h2{font-size:clamp(32px,5vw,64px);letter-spacing:.15em;color:var(--ice)}.impactDock{position:fixed;bottom:18px;right:24px;z-index:20;padding:8px;border-radius:24px;background:color-mix(in srgb,var(--base) 85%,transparent);border:1px solid var(--border);backdrop-filter:blur(22px);max-width:65vw}.impactDock[hidden]{display:none}.impactDock button{color:var(--ice);border:0;background:transparent;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 .impactDock{display:flex;align-items:center;gap:4px}.impactDock button{display:flex;align-items:center;gap:5px}.impactDock button:first-child{min-width:0;max-width:32vw}.impactDock button:not(:first-child){font-size:0;padding:8px}.impactDock button svg{flex:none}
+
+
+/* Compact two-line transport; never compete with the optional mini player. */
+.impactDock{padding:5px 7px 5px 12px;gap:2px;max-width:min(440px,64vw);border-radius:17px}
+.impactDock .dockTrack{display:block;min-width:0;text-align:left;padding:4px 8px 4px 2px;max-width:270px}
+.impactDock .dockTrack :is(strong,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.impactDock .dockTrack strong{font-size:13px;color:#f5f8ff;line-height:1.35}
+.impactDock .dockTrack small{font-size:11px;color:var(--muted);line-height:1.4}
+.impactDock button[data-action]{width:34px;height:34px;justify-content:center;border-radius:10px;padding:6px}
+.impactDock button[data-action]:hover{background:#ffffff19}
+body:not(.quiet) .impactDock:not([hidden]){animation:sunny-dock-in .2s ease-out both}
+@keyframes sunny-dock-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}

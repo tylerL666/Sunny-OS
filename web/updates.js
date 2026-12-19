@@ -15,9 +15,10 @@
  async function act(op,startup=false){
    if(busy)return;
    const channel=u('Channel').value;
+   if(op==='online'&&(!release||!release.hash))return status('Check for a signed update first.');
    const hash=op==='local'?u('Hash').value.trim():release?.hash;
    if(op==='local'&&!/^[a-f0-9]{64}$/i.test(hash))return status('Enter the full SHA-256 before selecting a ZIP.');
-   busy=true;enabled();
+   busy=true;u('Center').setAttribute('aria-busy','true');enabled();
    status(({info:'Reading version…',check:'Checking signed releases…',online:'Downloading, checking and building…',rollback:'Preparing the backup…',local:'Waiting for ZIP selection, verification and build…'})[op]||'Updating publisher…');
    try{
      const r=await api('updates',{op,channel,hash:hash||''});
@@ -47,7 +48,7 @@
        if(startup&&feed&&u('Auto').checked&&Date.now()>read('updateLater',0))setTimeout(()=>act('check',true),3500);
      }
    }catch(e){status(e.message||'Update failed.');if(op==='info')u('Off').hidden=false}
-   finally{busy=false;enabled()}
+   finally{busy=false;u('Center').setAttribute('aria-busy','false');enabled()}
  }
  for(const [id,op] of Object.entries({Check:'check',Zip:'local',Install:'online',Roll:'rollback',Connect:'connect',Off:'disconnect'}))u(id).onclick=()=>act(op);
  u('Later').onclick=()=>{save('updateLater',Date.now()+86400000);reset();status('Startup reminders paused for 24 hours.')};
@@ -55,3 +56,4 @@
  u('Channel').onchange=()=>{save('updateChannel',u('Channel').value);reset();status('Channel changed. Check for updates when ready.')};
  if(bridge)act('info',true);
 })();
+

@@ -580,7 +580,7 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
             case "gameartsource":
                 Uri artSource;
                 if(!Uri.TryCreate((string)d["url"],UriKind.Absolute,out artSource)||artSource.Scheme!="https"||!artSource.IsDefaultPort||!string.IsNullOrEmpty(artSource.UserInfo)||
-                    !new[]{"www.gog.com","en.wikipedia.org","bnetproduct-a.akamaihd.net","store.steampowered.com","www.steamgriddb.com"}.Contains(artSource.Host))
+                    !new[]{"www.gog.com","en.wikipedia.org","bnetproduct-a.akamaihd.net","store.steampowered.com","www.steamgriddb.com","gamesdb.launchbox-app.com"}.Contains(artSource.Host))
                     throw new Exception("Artwork source unavailable.");
                 External(artSource.AbsoluteUri);Send(id,new{ok=true});return;
             case "mirrorsetup":External("https://github.com/leapbtw/uxplay-windows/releases");Send(id,new{ok=true});return;

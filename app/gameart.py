@@ -8,7 +8,7 @@ from bnet_art_catalog import ART
 
 GOG='https://catalog.gog.com/v1/catalog'
 WIKI='https://en.wikipedia.org/w/api.php'
-HOSTS={'images.gog-statics.com','images.gog.com','upload.wikimedia.org','bnetproduct-a.akamaihd.net'}
+HOSTS={'images.gog-statics.com','images.gog.com','upload.wikimedia.org','bnetproduct-a.akamaihd.net','images.launchbox-app.com'}
 
 def allowed(url):
     try:
@@ -38,7 +38,7 @@ def official(uri,title):
 
 def request(endpoint,params):
     uri=endpoint+'?'+urlencode(params)
-    req=Request(uri,headers={'User-Agent':'SunnyOS/7.3.5 (personal game launcher; https://github.com/tylerL666/Sunny-OS)','Accept':'application/json'})
+    req=Request(uri,headers={'User-Agent':'SunnyOS/7.3.6 (personal game launcher; https://github.com/tylerL666/Sunny-OS)','Accept':'application/json'})
     with urlopen(req,timeout=4) as r:
         raw=r.read(1000001)
     if len(raw)>1000000:raise ValueError('catalog response too large')
@@ -83,9 +83,25 @@ def wiki_results(title,requester=request):
             else:covers.append(item)
     return covers[:2],heroes[:2]
 
+# Exact mod aliases and public artwork references; no images bundled.
+TTW_PAGE='https://gamesdb.launchbox-app.com/games/images/151547-fallout-tale-of-two-wastelands'
+TTW_ALIASES={'taleoftwowastelands','fallouttaleoftwowastelands','talesoftwowastelands','fallouttalesoftwowastelands','falloutttw','ttw'}
+
+def community_mod(title):
+    if norm(title) not in TTW_ALIASES:return None
+    name='Fallout: Tale of Two Wastelands'
+    base='https://images.launchbox-app.com/'
+    return dict(
+        covers=[record(name,base+'3d96bd66-aa25-4922-b437-7d19856fafe7.png','LaunchBox community',TTW_PAGE,2000,3000)],
+        heroes=[record(name,base+'d675b85d-70ea-43f7-a26d-64c919ac3334.jpg','LaunchBox community',TTW_PAGE,1920,1080),
+                record(name,base+'c3cb9cf0-e9be-4bbd-82a3-36984b2cb03b.png','LaunchBox community',TTW_PAGE,1920,1080)]
+    )
+
 def lookup(title,requester=request):
     title=str(title or '').strip()[:160]
     if not title or not norm(title):return dict(covers=[],heroes=[])
+    curated=community_mod(title)
+    if curated:return curated
     covers=[];heroes=[]
     for provider in (gog_results,wiki_results):
         try:

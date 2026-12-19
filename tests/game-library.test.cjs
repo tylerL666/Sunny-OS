@@ -100,3 +100,10 @@ test('hover layer follows EVA background outside the scrollable game section',()
  assert.match(css,/body:has\(#Games:not\(\[hidden\]\)\) #gameHoverBackdrop.visible/);
  assert.match(css,/position:fixed;inset:0;z-index:-1;pointer-events:none/);
 });
+
+test('community mod artwork passes the browser and native source allowlists',()=>{
+ const html=read('web/index.html'),ui=read('web/ui.js'),native=read('source/Sunny.cs');
+ assert.match(html,/https:\/\/images.launchbox-app.com/);
+ assert.match(ui,/['"]images.launchbox-app.com['"]/);
+ assert.match(native,/"gamesdb.launchbox-app.com"/);
+});

@@ -208,7 +208,7 @@ async function tryGameImage(job,url){
  finally{clearTimeout(timer)}
 }
 const artCatalogCache=new Map()
-const gameArtHosts=new Set(['images.gog-statics.com','images.gog.com','upload.wikimedia.org','bnetproduct-a.akamaihd.net','shared.fastly.steamstatic.com','cdn.akamai.steamstatic.com','shared.steamstatic.com'])
+const gameArtHosts=new Set(['images.gog-statics.com','images.gog.com','upload.wikimedia.org','bnetproduct-a.akamaihd.net','shared.fastly.steamstatic.com','cdn.akamai.steamstatic.com','shared.steamstatic.com','images.launchbox-app.com'])
 function safeGameArt(item){
  if(!item||typeof item.url!=='string'||item.url.length>2048)return false
  try{const url=new URL(item.url);return url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&gameArtHosts.has(url.hostname)}catch{return false}
@@ -506,7 +506,7 @@ function findCover(key,g){
   e.preventDefault()
   const token=++coverRequest,query=$('coverQuery').value.trim()
   $('matches').replaceChildren()
-  $('gameCoverStatus').textContent='Searching Steam, GOG and Wikipedia…'
+  $('gameCoverStatus').textContent='Searching storefronts and community artwork…'
   const results=await Promise.allSettled([api('artsearch',{query}),lookupGameArt(query)])
   if(token!==coverRequest)return
   const steam=results[0].status==='fulfilled'?results[0].value.items:[]
@@ -514,7 +514,7 @@ function findCover(key,g){
   const items=[...(Array.isArray(other)?other:[]).filter(safeGameArt),...(Array.isArray(steam)?steam:[]).filter(i=>/^\d+$/.test(i.steamId)).map(i=>({...steamArtwork(i.steamId,'library_600x900.jpg'),title:i.title,steamId:i.steamId}))]
   if(String(query).toLowerCase()===String(g.title).toLowerCase()&&safeGameArt(g.publisherArt?.cover))items.unshift(g.publisherArt.cover)
   const sources=[...new Set(items.map(i=>i.source))].join(', ')
-  $('gameCoverStatus').textContent=items.length?'Pick a cover · Results: '+sources:'No matching artwork from Steam, GOG or Wikipedia. Try the exact title or a local picture.'
+  $('gameCoverStatus').textContent=items.length?'Pick a cover · Results: '+sources:'No matching artwork from supported catalogs. Try the exact title or a local picture.'
   for(const item of items){
    const b=make('button'),img=make('img')
    img.alt='';img.referrerPolicy='no-referrer';img.src=item.url

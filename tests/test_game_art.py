@@ -46,4 +46,15 @@ class GameArtwork(unittest.TestCase):
         # Invalid catalog record previously associated the Cold War image with Diablo.
         self.assertEqual(gameart.official('battlenet://OSI','Diablo II'),{})
 
+    def test_ttw_exact_mod_aliases_use_dedicated_cover_and_heroes(self):
+        def unexpected(*args):raise AssertionError('known mod should not need catalog searches')
+        for title in ('Tale of Two Wastelands','Fallout: Tale of Two Wastelands','TTW','Fallout Tales of Two Wastelands'):
+            art=gameart.lookup(title,unexpected)
+            self.assertEqual(art['covers'][0]['width'],2000)
+            self.assertEqual(art['covers'][0]['height'],3000)
+            self.assertEqual(art['covers'][0]['source'],'LaunchBox community')
+            self.assertTrue(all(gameart.allowed(a['url']) for a in art['covers']+art['heroes']))
+        self.assertIsNone(gameart.community_mod('Fallout: New Vegas'))
+        self.assertIsNone(gameart.community_mod('Tale of Two Wastelands 2'))
+
 if __name__=='__main__':unittest.main()

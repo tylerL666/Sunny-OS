@@ -10,6 +10,7 @@ WIN=os.name=='nt'
 HOST='127.0.0.1:49712'
 KEY=secrets.token_hex(32)
 LOCK=threading.Lock()
+BATTLE_LOCK=threading.Lock()
 ROUTES={}
 CACHE={}
 last=None
@@ -66,7 +67,7 @@ def games():
         found.extend(steam(Path(root)))
         active_user=reg(winreg.HKEY_CURRENT_USER,r'Software\Valve\Steam\ActiveProcess','ActiveUser')
         minutes=steamtime.playtimes(Path(root),active_user)
-    found.extend(battlenet.discover(battlenet.registry_records(winreg)))
+    found.extend(battlenet.discover(battlenet.registry_records(winreg),Path(os.environ['ProgramData'])/'Battle.net/Agent/product.db'))
     found.extend(epic(Path(os.environ['ProgramData'])/'Epic/EpicGamesLauncher/Data/Manifests'))
     routes={}
     result=[]
@@ -96,8 +97,12 @@ def action(key,data):
 
     if key=='launch':
         ident=data.get('id')
-        if ident in ROUTES:os.startfile(ROUTES[ident])
-        else:raise ValueError('Refresh the library first.')
+        uri=ROUTES.get(ident)
+        if not uri:raise ValueError('Refresh the library first.')
+        if uri.startswith('battlenet://'):
+            with BATTLE_LOCK:
+                return battlenet.launch(uri.split('://',1)[1],battlenet.client_path(battlenet.registry_records(winreg)))
+        os.startfile(uri)
     elif key=='media':
         code={'prev':177,'play':179,'next':176,'up':175,'down':174,'mute':173}[data['key']]
         ct.windll.user32.keybd_event(code,0,1,0)
@@ -109,5 +114,6 @@ def action(key,data):
         os.startfile(drive+'\\')
     else:raise ValueError('Unknown command.')
     return dict(ok=True)
+
 
 

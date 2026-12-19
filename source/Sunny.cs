@@ -26,6 +26,27 @@ partial class Sunny : Form {
     JavaScriptSerializer json=new JavaScriptSerializer(){MaxJsonLength=8000000};
     Process worker;
     Dictionary<string,string> games=new Dictionary<string,string>();
+    static string localGamesFile=Path.Combine(state,"local-games.json");
+    static bool LocalGamePath(string path){
+        return !string.IsNullOrEmpty(path)&&path.Length<4096&&path.Length>3&&char.IsLetter(path[0])&&path[1]==':'&&path[2]=='\\'&&
+            (path.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)||path.EndsWith(".lnk",StringComparison.OrdinalIgnoreCase));
+    }
+    void LoadLocalGames(){
+        try{
+            if(!File.Exists(localGamesFile)||new FileInfo(localGamesFile).Length>1048576)return;
+            foreach(var path in json.Deserialize<string[]>(File.ReadAllText(localGamesFile)).Where(LocalGamePath).Distinct(StringComparer.OrdinalIgnoreCase).Take(500))
+                games[Guid.NewGuid().ToString("N")]=path;
+        }catch{}
+    }
+    void SaveLocalGames(){
+        var temp=localGamesFile+".tmp";
+        File.WriteAllText(temp,json.Serialize(games.Values.ToArray()));
+        if(File.Exists(localGamesFile))File.Replace(temp,localGamesFile,null);
+        else File.Move(temp,localGamesFile);
+    }
+    object LocalGameEntry(string token,string path){
+        return new{id=token,title=Path.GetFileNameWithoutExtension(path),source="Local",path=path};
+    }
     string choice="secondary";
     bool full=false,closed=false;
     Rectangle saved;
@@ -79,6 +100,7 @@ partial class Sunny : Form {
     }
     Sunny(){
         VoiceInit();
+        LoadLocalGames();
         Text="Sunny OS • MAGI";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         HandleCreated+=(a,b)=>ThemeCaption();
         BackColor=Color.FromArgb(8,17,29);StartPosition=FormStartPosition.Manual;MinimumSize=new Size(380,440);
@@ -506,20 +528,29 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
             case "fullscreen":ToggleFull();Send(id,new{full});return;
             case "escape":if(full)ToggleFull();Send(id,new{full});return;
             case "youtube":Resonance();Send(id,new{ok=true});return;
+            case "localgames":
+                Send(id,new{games=games.Where(item=>File.Exists(item.Value)).Select(item=>LocalGameEntry(item.Key,item.Value)).ToArray()});return;
             case "add":
-                using(var dialog=new OpenFileDialog(){Filter="Game executable|*.exe",Title="Choose a trusted local game",CheckFileExists=true}){
+                using(var dialog=new OpenFileDialog(){Filter="Games and shortcuts|*.exe;*.lnk|Game executable|*.exe|Desktop shortcut|*.lnk",Title="Choose a trusted game or desktop shortcut",CheckFileExists=true,DereferenceLinks=false}){
+                    dialog.InitialDirectory=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                     if(dialog.ShowDialog(this)!=DialogResult.OK){Send(id,new{});return;}
                     string file=dialog.FileName;
-                    if(file.StartsWith(@"\\")||!file.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))throw new Exception("Choose a local game executable.");
+                    if(!LocalGamePath(file)||!File.Exists(file))throw new Exception("Choose a local game executable or desktop shortcut.");
+                    if(file.EndsWith(".lnk",StringComparison.OrdinalIgnoreCase)&&MessageBox.Show(this,"Add this trusted Windows shortcut? Its original target and arguments will run when you press Play.\n"+file,"Sunny OS",MessageBoxButtons.YesNo)!=DialogResult.Yes){Send(id,new{});return;}
+                    var existing=games.FirstOrDefault(item=>string.Equals(item.Value,file,StringComparison.OrdinalIgnoreCase));
+                    if(existing.Key!=null){Send(id,LocalGameEntry(existing.Key,file));return;}
+                    if(games.Count>=500)throw new Exception("Local game library is full.");
                     string token=Guid.NewGuid().ToString("N");games[token]=file;
-                    Send(id,new{id=token,title=Path.GetFileNameWithoutExtension(file),source="Local",path=file});return;
+                    try{SaveLocalGames();}catch{games.Remove(token);throw;}
+                    Send(id,LocalGameEntry(token,file));return;
                 }
             case "launch":
                 string entry=(string)d["id"];
                 if(games.ContainsKey(entry)){
                     var path=games[entry];
                     if(MessageBox.Show(this,"Launch this game?\n"+path,"Sunny OS",MessageBoxButtons.YesNo)!=DialogResult.Yes){Send(id,new{ok=false,cancelled=true});return;}
-                    Process.Start(new ProcessStartInfo(path){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(path)});
+                    if(!LocalGamePath(path)||!File.Exists(path))throw new Exception("This game or shortcut is no longer available.");
+                    Process.Start(new ProcessStartInfo(path){UseShellExecute=path.EndsWith(".lnk",StringComparison.OrdinalIgnoreCase),WorkingDirectory=Path.GetDirectoryName(path)});
                     Send(id,new{ok=true});return;
                 }
                 break;
@@ -562,3 +593,4 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
         }catch(Exception ex){Send(id,new{error=ex.GetBaseException().Message});}
     }
 }
+

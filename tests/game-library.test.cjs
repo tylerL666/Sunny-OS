@@ -42,3 +42,12 @@ test('most played sorts measured hours ahead of unknown, including zero',()=>{
  assert.equal(P.playtimeLabel({...steam,playMinutes:0}),'0 min');
  assert.equal(P.playtimeLabel(bnet),'');
 });
+test('modded game shortcuts keep their native arguments and survive refresh',()=>{
+ const source=read('source/Sunny.cs'),ui=read('web/ui.js');
+ assert.match(source,/DereferenceLinks=false/);
+ assert.match(source,/local-games\.json/);
+ assert.match(source,/LoadLocalGames\(\);/);
+ assert.match(source,/SaveLocalGames\(\)/);
+ assert.match(source,/UseShellExecute=path\.EndsWith\("\.lnk"/);
+ assert.match(ui,/api\('localgames'\)/);
+});

@@ -245,14 +245,18 @@ function selectGame(g,remember=true){
  if(previous!==selectedJob)$('gameArtworkActions').open=false
  updateFavorite();setFeatureArt(selectedJob);enqueueCover(selectedJob,true)
 }
+const launchingGames=new Set()
 async function launchGame(g){
- if(!g)return
+ if(!g||launchingGames.has(g.id))return
  if(!g.path&&!confirm('Launch '+g.title+'?\n'+g.source))return
+ launchingGames.add(g.id)
+ if(g.source==='Battle.net')toast('Starting '+g.title+' through Battle.net…')
  try{
   const result=await api('launch',{id:g.id});if(result.cancelled||result.ok===false)return
+  if(result.requested)toast('Launch requested. Complete any sign-in or update in Battle.net.')
   gameRecent=gamePolicy.markRecent(gameRecent,gamePolicy.key(g),Date.now());save('gameRecent',gameRecent)
   if($('gameSort').value==='recent')filterGameCards()
- }catch(e){toast(e.message)}
+ }catch(e){toast(e.message)}finally{launchingGames.delete(g.id)}
 }
 $('gameFeaturePlay').onclick=()=>launchGame(selectedJob?.g)
 $('gameFavorite').onclick=()=>{
@@ -308,10 +312,10 @@ async function loadGames(){
  if(scanningGames)return
  scanningGames=true;$('rescan').disabled=true
  if(!gameCards.size)filterGameCards()
- try{library=(await api('games')).games;gameScanned=true;renderGames()}catch(e){toast(e.message)}finally{scanningGames=false;$('rescan').disabled=false;filterGameCards()}
+ try{const [discovered,local]=await Promise.all([api('games'),api('localgames')]);library=discovered.games;added=local.games||[];gameScanned=true;renderGames()}catch(e){toast(e.message)}finally{scanningGames=false;$('rescan').disabled=false;filterGameCards()}
 }
 $('rescan').onclick=loadGames
-$('addgame').onclick=async()=>{const b=$('addgame');b.disabled=true;try{const g=await api('add');if(g.id){added.push(g);selectedGame=gamePolicy.key(g);$('search').value='';$('gamePlatform').value='all';favoritesOnly=false;$('gameFavorites').setAttribute('aria-pressed','false');renderGames()}}catch(e){toast(e.message)}finally{b.disabled=false}}
+$('addgame').onclick=async()=>{const b=$('addgame');b.disabled=true;try{const g=await api('add');if(g.id){added=added.filter(item=>item.path!==g.path);added.push(g);selectedGame=gamePolicy.key(g);$('search').value='';$('gamePlatform').value='all';favoritesOnly=false;$('gameFavorites').setAttribute('aria-pressed','false');renderGames()}}catch(e){toast(e.message)}finally{b.disabled=false}}
 let reminders=read('reminders',[])
 function drawReminders(){
  $('list').replaceChildren();$('next').replaceChildren()
@@ -432,4 +436,5 @@ $('chooseCover').onclose=()=>{coverRequest++;$('matches').replaceChildren()}
 const magiTheme=$('magiTheme');
 function setMagiTheme(value){if(!['magi','rei','unit01','unit02','unit03','unit05','unit06','unit08','unit09','unit13','nerv','mass','wille'].includes(value))value='magi';document.body.dataset.magi=value;magiTheme.value=value;save('magiTheme',value);command('browsertheme',{base:getComputedStyle(document.body).getPropertyValue('--base').trim(),surface:getComputedStyle(document.body).getPropertyValue('--surface').trim(),ice:getComputedStyle(document.body).getPropertyValue('--ice').trim()})}
 magiTheme.onchange=()=>setMagiTheme(magiTheme.value);setMagiTheme(read('magiTheme','magi'));
+
 

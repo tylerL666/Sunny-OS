@@ -97,7 +97,7 @@ jobs:
           }
           & python -m unittest discover -s tests -p 'test_*.py'
           if ($LASTEXITCODE -ne 0) { throw 'Artwork memory tests failed.' }
-          foreach ($file in @('web/art.js','web/art-policy.js','web/clarity.js','web/awakening.js','web/music.js','web/library-art.js','web/updates.js','web/ui.js','web/rebuild.js','web/third.js','web/preferences.js','web/pulse.js','web/mirror.js','web/polish55.js','web/cloud-art.js','web/lyrics-policy.js','web/lyrics.js','web/game-policy.js','web/controller.js','web/diagnostics.js','web/activity-policy.js')) {
+          foreach ($file in @('web/art.js','web/art-policy.js','web/clarity.js','web/awakening.js','web/music.js','web/library-art.js','web/updates.js','web/ui.js','web/rebuild.js','web/third.js','web/preferences.js','web/pulse.js','web/polish55.js','web/cloud-art.js','web/lyrics-policy.js','web/lyrics.js','web/game-policy.js','web/controller.js','web/diagnostics.js','web/activity-policy.js')) {
             & node --check $file
             if ($LASTEXITCODE -ne 0) { throw "JavaScript syntax check failed: $file" }
           }

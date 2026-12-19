@@ -1,7 +1,6 @@
 'use strict'
 const $=id=>document.getElementById(id),make=(tag,cls='',text='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
 const icons={
- Mirror:'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2M10 5h4M11 19h2',
  Comms:"M3 4h18v13H8l-5 4zM8 10h.1M12 10h.1M16 10h.1", Link:"M7 2h10v20H7zM10 18h4",
  Chat:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4q-2 0-2-2V7q0-3 3-3zM7 10h.1M12 10h.1M17 10h.1',
  Photo:'M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M16 8h.1',
@@ -36,7 +35,7 @@ function api(key,data={}){
  })
 }
 function command(path,data){api(path,data).catch(e=>toast(e.message))}
-for(const page of ['Overview','Performance','Storage','Frost','Media','Mirror','Games','Comms','Reminders']){
+for(const page of ['Overview','Performance','Storage','Frost','Media','Games','Comms','Reminders']){
  const b=make('button','',page);b.dataset.page=b.dataset.icon=page;document.querySelector('nav').append(b)
 }
 const chatButton=make('button','','Sunny')
@@ -50,11 +49,13 @@ const restoreWorkspace= $('restoreWorkspace');
 restoreWorkspace.checked=read('restoreWorkspace',true)===true;
 const startupWorkspace=read('lastWorkspace','Overview');
 let workspaceReady=false,hostCovered=false;
+let currentWorkspacePage='Overview';
+window.sunnyCurrentWorkspace=()=>currentWorkspacePage;
 function rememberWorkspace(page){
  if(workspaceReady&&restoreWorkspace.checked&&workspacePages.has(page)&&read('lastWorkspace','Overview')!==page)save('lastWorkspace',page);
 }
 window.sunnyRememberWorkspace=rememberWorkspace;
-restoreWorkspace.onchange=()=>{save('restoreWorkspace',restoreWorkspace.checked);if(restoreWorkspace.checked)rememberWorkspace($('title').textContent)};
+restoreWorkspace.onchange=()=>{save('restoreWorkspace',restoreWorkspace.checked);if(restoreWorkspace.checked)rememberWorkspace(currentWorkspacePage)};
 window.sunnyHostCovered=covered=>{
  if(hostCovered===covered)return;
  hostCovered=covered;
@@ -65,6 +66,8 @@ window.sunnyHostCovered=covered=>{
 window.sunnyIsHostCovered=()=>hostCovered;
 let gameScanned=false
 function show(page){
+ if(!workspacePages.has(page)||page==='Chat'||page==='Nexus')return;
+ currentWorkspacePage=page;
  if(page!=='Games'){window.sunnyClearGameHover?.();window.sunnyCloseGameControls?.()}
  document.querySelectorAll('section').forEach(s=>{const hidden=s.id!==page;if(s.hidden!==hidden)s.hidden=hidden})
  document.querySelectorAll('aside [data-page]').forEach(b=>{b.classList.toggle('active',b.dataset.page===page);b.setAttribute('aria-current',b.dataset.page===page?'page':'false')})

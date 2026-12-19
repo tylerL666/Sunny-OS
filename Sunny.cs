@@ -105,7 +105,7 @@ partial class Sunny : Form {
                 MessageBox.Show("Extract the entire folder and check the Microsoft Edge WebView2 Runtime.\n\n"+ex.Message,"Sunny OS");Close();
             }
         };
-        FormClosed+=(a,b)=>{closed=true;DetachMirror();StopVoice();voiceLimit.Dispose();ReleaseOutput();try{if(worker!=null&&!worker.HasExited){worker.StandardInput.Close();if(!worker.WaitForExit(600))worker.Kill();}}catch{}};
+        FormClosed+=(a,b)=>{closed=true;StopVoice();voiceLimit.Dispose();ReleaseOutput();try{if(worker!=null&&!worker.HasExited){worker.StandardInput.Close();if(!worker.WaitForExit(600))worker.Kill();}}catch{}};
     }
     Dictionary<string,Panel> panes=new Dictionary<string,Panel>();
     Dictionary<string,WebView2> players=new Dictionary<string,WebView2>();
@@ -214,7 +214,6 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
         }
     }
     async void OpenSite(string key){
-        if(key!="Music")DetachMirror();
         string url=key=="Wallpaper"?"https://www.evangelion.jp/news/web_screen/":key=="Discord"?"https://discord.com/app":key=="Music"?musicHome:key=="Nexus"?"https://www.google.com/":chatHome,title=key=="Wallpaper"?"EVA ART":key=="Discord"?"COMMS / Discord":key=="Music"?"RESONANCE":key=="Nexus"?"NEXUS":"SUNNY AI";
         foreach(var other in panes.Where(x=>x.Key!=key))other.Value.Hide();
         if(panes.ContainsKey(key)){panes[key].Show();panes[key].BringToFront();players[key].Focus();return;}
@@ -432,10 +431,6 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
                 }
                 break;
             }
-            case "mirrorscan":Send(id,ScanMirror());return;
-            case "mirrorplace":
-                try{Send(id,PositionMirror(d));}catch{DetachMirror();throw;}return;
-            case "mirrorsetup":External("https://github.com/leapbtw/uxplay-windows/releases");Send(id,new{ok=true});return;
             case "linksearch":
                 string query=((string)d["query"]).Trim();
                 if(query.Length==0||query.Length>240||voiceBusy||!players.ContainsKey("Music")||players["Music"].CoreWebView2==null)

@@ -1,0 +1,66 @@
+/* Atelier: restrained, theme-aware detailing around the existing artwork. */
+body{
+ --atelier-edge:color-mix(in srgb,var(--ice) 16%,transparent);
+ --atelier-shine:color-mix(in srgb,var(--ice) 9%,transparent);
+ --atelier-ink:#f4f7fc;
+ --atelier-quiet:color-mix(in srgb,var(--ice) 12%,#aab8ca);
+}
+body[data-glass] aside{
+ border-color:var(--atelier-edge);
+ box-shadow:inset 0 1px 0 #ffffff12,0 12px 28px #0003;
+}
+body[data-glass=on] aside{
+ background:linear-gradient(160deg,var(--atelier-shine),transparent 38%),color-mix(in srgb,var(--base) 76%,transparent);
+}
+aside .brand{font-size:24px;font-weight:650;gap:9px;letter-spacing:-.04em}
+aside .brand svg{filter:none;flex-shrink:0}
+aside .tag{font-size:11px;letter-spacing:.015em;color:var(--atelier-quiet);margin-bottom:24px}
+aside nav{gap:3px}
+body[data-glass] aside :is(nav button,button[data-page]){
+ color:var(--atelier-quiet);border:1px solid transparent;box-shadow:none;
+ text-align:left;font-weight:500;font-size:14px;min-height:42px;
+}
+body[data-glass] aside :is(nav button,button[data-page]):hover{
+ color:var(--atelier-ink);background:color-mix(in srgb,var(--ice) 8%,transparent);transform:none;
+}
+body[data-glass] aside :is(nav button,button[data-page]).active{
+ color:var(--atelier-ink);background:color-mix(in srgb,var(--ice) 12%,var(--base));
+ border-color:var(--atelier-edge);box-shadow:inset 2px 0 var(--ice);
+}
+body[data-glass] aside nav button svg{transform:none;flex-shrink:0}
+aside .bottom{border-top:1px solid var(--atelier-edge);padding-top:14px}
+header h2{font-weight:650;letter-spacing:-.025em}
+header #clock{color:var(--atelier-ink);font-weight:500}
+header #connection{font-size:10px;letter-spacing:.07em}
+body[data-glass=on] #Overview :is(.stat,.split article),
+body[data-glass=on] #Settings>article{
+ background:linear-gradient(145deg,var(--atelier-shine),transparent 55%),var(--glass-fill);
+ border-color:var(--atelier-edge);
+ box-shadow:inset 0 1px 0 #ffffff14,0 8px 24px #0002;
+}
+#Overview #hero{border-radius:24px}
+#Overview #hero .eyebrow{letter-spacing:.075em;color:var(--atelier-ink)}
+#Overview #hero h1{font-weight:650;line-height:1.1;letter-spacing:-.035em}
+#Overview #date{color:#e2eaf5;font-variant-numeric:tabular-nums}
+#Overview #stats{gap:14px}
+#Overview .stat{font-variant-numeric:tabular-nums}
+#Overview .stat strong{font-size:clamp(24px,2.3vw,38px);font-weight:650}
+#Overview .stat .kind{letter-spacing:.075em}
+#Overview .stat small{color:var(--atelier-quiet)}
+#Overview .stat::before{width:22px;opacity:.85}
+body[data-glass] #Settings .preferenceNav{border-color:var(--atelier-edge)}
+body[data-glass] #Settings .preferenceNav button[aria-pressed=true]{box-shadow:inset 0 1px 0 #ffffff12}
+body[data-glass] #musicTabs>div:first-child{border-color:var(--atelier-edge)}
+body[data-glass=on] #cinematic .bigArt{box-shadow:0 14px 38px #0004,0 0 0 1px #ffffff12}
+body[data-glass] .impactDock{border-radius:20px;border-color:var(--atelier-edge);box-shadow:0 10px 26px #0004}
+body[data-glass=off] :is(aside,#Overview .stat,#Overview .split article,#Settings>article,.impactDock){
+ backdrop-filter:none;box-shadow:none;
+}
+body[data-glass] aside :is(nav button,button[data-page]):focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+@media(max-width:1020px){aside .brand{font-size:21px}}
+@media(max-width:760px){
+ aside .bottom{border-top:0;padding-top:0}
+ body[data-glass] aside :is(nav button,button[data-page]){min-height:38px;font-size:13px}
+ #Overview #stats{gap:8px}
+}
+@media(prefers-reduced-motion:reduce){body[data-glass] aside :is(nav button,button[data-page]){transition:none}}

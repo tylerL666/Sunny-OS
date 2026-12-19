@@ -152,7 +152,7 @@ partial class Sunny : Form {
                 MessageBox.Show("Extract the entire folder and check the Microsoft Edge WebView2 Runtime.\n\n"+ex.Message,"Sunny OS");Close();
             }
         };
-        FormClosed+=(a,b)=>{closed=true;chromeTips.Dispose();DetachMirror();StopVoice();voiceLimit.Dispose();ReleaseOutput();try{if(worker!=null&&!worker.HasExited){worker.StandardInput.Close();if(!worker.WaitForExit(600))worker.Kill();}}catch{}};
+        FormClosed+=(a,b)=>{closed=true;chromeTips.Dispose();StopVoice();voiceLimit.Dispose();ReleaseOutput();try{if(worker!=null&&!worker.HasExited){worker.StandardInput.Close();if(!worker.WaitForExit(600))worker.Kill();}}catch{}};
     }
     Dictionary<string,Panel> panes=new Dictionary<string,Panel>();
     Dictionary<string,WebView2> players=new Dictionary<string,WebView2>();
@@ -309,7 +309,7 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
     }
     [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
     void MediaKey(byte key){keybd_event(key,0,1,UIntPtr.Zero);keybd_event(key,0,3,UIntPtr.Zero);}
-    void Dashboard(){foreach(var p in panes.Values)if(p.Visible)p.Hide();view.BringToFront();view.Focus();if(!closed)view.CoreWebView2.ExecuteScriptAsync("window.sunnyHostCovered?.(false);if(!document.getElementById('Media').hidden||!document.getElementById('Comms').hidden)show('Overview');else window.sunnyRememberWorkspace?.(document.getElementById('title').textContent)");}
+    void Dashboard(){foreach(var p in panes.Values)if(p.Visible)p.Hide();view.BringToFront();view.Focus();if(!closed)view.CoreWebView2.ExecuteScriptAsync("window.sunnyHostCovered?.(false);if(!document.getElementById('Media').hidden||!document.getElementById('Comms').hidden)show('Overview');else window.sunnyRememberWorkspace?.(window.sunnyCurrentWorkspace?.())");}
     void Resonance(){Dashboard();view.CoreWebView2.ExecuteScriptAsync("show('Media')");}
     void MusicLayout(Dictionary<string,object> d){
         Panel panel;
@@ -408,7 +408,6 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
         }catch{}
     }
     async void OpenSite(string key){
-        if(key!="Music")DetachMirror();
         string url=key=="Wallpaper"?"https://www.evangelion.jp/news/web_screen/":key=="Discord"?"https://discord.com/app":key=="Music"?musicHome:key=="Nexus"?"https://www.google.com/":chatHome,title=key=="Wallpaper"?"EVA ART":key=="Discord"?"COMMS / Discord":key=="Music"?"RESONANCE":key=="Nexus"?"NEXUS":"SUNNY";
         foreach(var other in panes.Where(x=>x.Key!=key&&x.Value.Visible))other.Value.Hide();
         if(key!="Music"&&view.CoreWebView2!=null){
@@ -662,16 +661,12 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
                 }
                 break;
             }
-            case "mirrorscan":Send(id,ScanMirror());return;
-            case "mirrorplace":
-                try{Send(id,PositionMirror(d));}catch{DetachMirror();throw;}return;
             case "gameartsource":
                 Uri artSource;
                 if(!Uri.TryCreate((string)d["url"],UriKind.Absolute,out artSource)||artSource.Scheme!="https"||!artSource.IsDefaultPort||!string.IsNullOrEmpty(artSource.UserInfo)||
                     !new[]{"www.gog.com","en.wikipedia.org","bnetproduct-a.akamaihd.net","store.steampowered.com","www.steamgriddb.com","gamesdb.launchbox-app.com","commons.wikimedia.org"}.Contains(artSource.Host))
                     throw new Exception("Artwork source unavailable.");
                 External(artSource.AbsoluteUri);Send(id,new{ok=true});return;
-            case "mirrorsetup":External("https://github.com/leapbtw/uxplay-windows/releases");Send(id,new{ok=true});return;
             case "linksearch":
                 string query=((string)d["query"]).Trim();
                 if(query.Length==0||query.Length>240||voiceBusy||!players.ContainsKey("Music")||players["Music"].CoreWebView2==null)

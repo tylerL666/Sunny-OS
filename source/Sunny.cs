@@ -330,6 +330,20 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
             if(!closed)Send(id,result=="true"?(object)new{ok=true}:new{error="Use the YouTube Music controls for this track."});
         }catch{if(!closed)Send(id,new{error="YouTube Music controls unavailable."});}
     }
+    async void MusicController(int id,string action){
+        try{
+            if(action!="focus"&&action!="search"&&action!="context")throw new Exception("Unsupported music control.");
+            WebView2 web;Panel panel;Uri url;
+            if(!players.TryGetValue("Music",out web)||!panes.TryGetValue("Music",out panel)||!panel.Visible||web.CoreWebView2==null||
+                !Uri.TryCreate(web.CoreWebView2.Source,UriKind.Absolute,out url)||url.Scheme!="https"||url.Host!="music.youtube.com"||!url.IsDefaultPort)
+                throw new Exception("Waiting for YouTube Music.");
+            string script="(()=>{if(location.origin!=='https://music.youtube.com'||!window.SunnyController)return false;"+
+                (action=="focus"?"":"window.SunnyController.handle("+json.Serialize(action)+");")+"return true})()";
+            web.Focus();
+            string result=await web.CoreWebView2.ExecuteScriptAsync(script);
+            if(!closed)Send(id,result=="true"?(object)new{ok=true}:new{error="Waiting for music controls."});
+        }catch(Exception ex){if(!closed)Send(id,new{error=ex.Message});}
+    }
     void MusicAction(string action){
         WebView2 w;
         if(!players.TryGetValue("Music",out w)||w.CoreWebView2==null)throw new Exception("Open YouTube Music first.");
@@ -354,6 +368,12 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
             var message=json.Deserialize<Dictionary<string,object>>(raw);
             if(message.Count!=2||!message.ContainsKey("type")||!message.ContainsKey("action")||message["type"] as string!="sunny-controller-navigation")return;
             string action=message["action"] as string;
+            if(action=="musicReturn"){
+                if(key!="Music"||source.Host!="music.youtube.com"||!source.IsDefaultPort)return;
+                Dashboard();
+                view.CoreWebView2.ExecuteScriptAsync("if(window.sunnyOpenNowPlaying)window.sunnyOpenNowPlaying();else{show('Media');document.getElementById('cinema').click()}");
+                return;
+            }
             if(action!="home"&&action!="tabPrev"&&action!="tabNext")return;
             string[] tabs={"Overview","Performance","Storage","Frost","Media","Games","Comms","Reminders","Chat","Nexus","Settings"};
             string active=key=="Music"?"Media":key=="Discord"?"Comms":key=="Wallpaper"?"Frost":key;
@@ -540,6 +560,7 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
             case "ytart":ReadArt(id);return;
             case "transport":Transport(id,d);return;
             case "musiclayout":MusicLayout(d);Send(id,new{ok=true});return;
+            case "musiccontroller":MusicController(id,(string)d["action"]);return;
             case "musicaction":MusicAction((string)d["action"]);Send(id,new{ok=true});return;
             case "ytmusic":BrowserTheme(d);Resonance();Send(id,new{ok=true});return;
             case "chat":BrowserTheme(d);OpenSite("Chat");Send(id,new{ok=true});return;

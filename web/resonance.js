@@ -1,6 +1,7 @@
 'use strict';
 (()=>{
  const slot=$('musicSlot'), tabs=$('musicTabs'), mini=document.querySelector('.thirdMiniPanel')
+ let controllerEpoch=0;
  let library=false,preferred=read('musicView','library')!=='cinema',frame=0,last='',mounted=false
  function schedule(){if(!frame)frame=requestAnimationFrame(layout)}
  function layout(){
@@ -27,10 +28,27 @@
   document.body.classList.toggle('inLibrary',on)
   scrollTo(0,0);schedule()
  }
- window.resonance=on=>{if(on){if(document.body.classList.contains('immersive'))$('immersive').click();mode(preferred)}else{library=false;document.body.classList.remove('inLibrary');layout()}}
+ window.resonance=on=>{if(on){if(document.body.classList.contains('immersive'))$('immersive').click();mode(preferred)}else{controllerEpoch++;library=false;document.body.classList.remove('inLibrary');layout()}}
  $('musicHome').onclick=$('yt').onclick=$('externalMusic').onclick=()=>mode(true,true)
  $('cinema').onclick=()=>mode(false,true)
- window.sunnyOpenNowPlaying=()=>{show('Media');mode(false,true)}
+ window.sunnyOpenNowPlaying=()=>{controllerEpoch++;show('Media');mode(false,true)}
+ async function focusMusic(action){
+  const epoch=++controllerEpoch;
+  for(let i=0;i<12;i++){
+   if(epoch!==controllerEpoch||!library||$('Media').hidden)return;
+   await new Promise(resolve=>setTimeout(resolve,i===0?120:350));
+   if(epoch!==controllerEpoch||!library||$('Media').hidden)return;
+   try{await api('musiccontroller',{action});return}catch{}
+  }
+  if(epoch===controllerEpoch&&library&&!$('Media').hidden)toast('YouTube Music is not ready. Try again or click inside the player.');
+ }
+ window.sunnyMusicController=action=>{
+  if($('Media').hidden)return false;
+  if(action==='search'||action==='context'){mode(true,true);focusMusic(action);return true}
+  if(library&&(action==='focus'||action==='down'&&$('musicTabs').contains(document.activeElement)||action==='confirm'&&document.activeElement===$('musicHome'))){focusMusic('focus');return true}
+  return false
+ }
+
  for(const b of tabs.querySelectorAll('[data-tool]'))b.onclick=()=>{
   if(b.dataset.tool==='reload'&&!mounted){last='';schedule();return}
   if(b.dataset.tool==='close')window.musicStarted=false;command('musicaction',{action:b.dataset.tool})

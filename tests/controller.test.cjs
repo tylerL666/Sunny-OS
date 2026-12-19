@@ -5,7 +5,7 @@ function pad(buttons=[],axes=[0,0,0,0],mapping='standard'){return {mapping,axes,
 test('standard Xbox and PlayStation button mapping, deadzone and diagonal selection',()=>{
  assert.deepEqual(P.actionsForPad(pad([0,5,7])),['confirm','tabNext','trackNext']);
  assert.deepEqual(P.actionsForPad(pad([1,2,3])),['back','context','search']);
- assert.deepEqual(P.actionsForPad(pad([],[-.8,.6,0,-.9])),['left','scrollUp']);
+ assert.deepEqual(P.actionsForPad(pad([],[-.8,.6,0,-.9])),['left']);
  assert.deepEqual(P.actionsForPad(pad([],[.1,.1,0,0])),[]);
  assert.deepEqual(P.actionsForPad(pad([0],[0,0,0,0],'')),[]);
 });
@@ -36,4 +36,29 @@ test('dashboard controller is loaded and embedded sites only accept fixed naviga
  assert.match(native,/AddScriptToExecuteOnDocumentCreatedAsync/);
  assert.match(native,/!web.ContainsFocus/);
  assert.match(read('web/controller.js'),/doc.hidden\|\|!doc.hasFocus\(\)/);
+});
+
+test('right stick is a radial precision pointer, not a directional button',()=>{
+ assert.deepEqual(P.pointerVector(pad([],[0,0,.1,.1])),{x:0,y:0});
+ assert.deepEqual(P.pointerVector(pad([],[0,0,1,0])),{x:1,y:0});
+ const half=P.pointerVector(pad([],[0,0,.5,0]));assert.ok(half.x>0&&half.x<.5);
+ const diag=P.pointerVector(pad([],[0,0,1,1]));assert.ok(Math.abs(Math.hypot(diag.x,diag.y)-1)<1e-9);
+ assert.deepEqual(P.actionsForPad(pad([12],[.9,0,0,0])),['up']);
+});
+test('holding a direction during focus handoff cannot repeat until released',()=>{
+ const r=P.createRepeater();assert.deepEqual(r.tick(['right'],0),[]);
+ assert.deepEqual(r.tick(['right'],700),[]);assert.deepEqual(r.tick([],800),[]);
+ assert.deepEqual(r.tick(['right'],900),['right']);
+});
+test('YouTube Music handoff is origin-restricted and includes player actions and virtual pointer',()=>{
+ const js=read('web/controller.js'),cs=read('source/Sunny.cs'),res=read('web/resonance.js');
+ assert.match(cs,/key!="Music"\|\|source.Host!="music.youtube.com"/);
+ assert.match(cs,/action!="focus"&&action!="search"&&action!="context"/);
+ assert.match(cs,/case "musiccontroller":MusicController/);
+ assert.match(res,/api\('musiccontroller',\{action\}\)/);
+ assert.match(js,/root.location.origin==='https:\/\/music.youtube.com'/);
+ for(const action of ['queue','shuffle','repeat','like','seekBack','seekForward','volDown','volUp'])assert.ok(js.includes("'"+action+"'"));
+ assert.match(js,/elementFromPoint\(cursorX,cursorY\)/);
+ assert.match(js,/pointer-events:none/);
+ assert.match(js,/action==='confirm'&&cursorMode/);
 });

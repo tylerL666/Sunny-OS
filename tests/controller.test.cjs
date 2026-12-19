@@ -62,3 +62,10 @@ test('YouTube Music handoff is origin-restricted and includes player actions and
  assert.match(js,/pointer-events:none/);
  assert.match(js,/action==='confirm'&&cursorMode/);
 });
+
+test('controller polls at 60 Hz during motion and backs off after idle',()=>{
+ assert.equal(P.pollDelay(pad([]),1000,0),80);
+ assert.equal(P.pollDelay(pad([]),1000,900),16);
+ assert.equal(P.pollDelay(pad([],[0,0,.8,0]),1000,0),16);
+ assert.equal(P.pollDelay(pad([0]),1000,0),16);
+});

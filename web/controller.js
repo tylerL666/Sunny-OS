@@ -44,12 +44,17 @@
    return {item,score:primary>2?primary+cross*2.5+cross*cross/Math.max(primary,30):Infinity};
   }).filter(x=>Number.isFinite(x.score)).sort((a,b)=>a.score-b.score)[0]?.item||null;
  }
- const policy={actionsForPad,createRepeater,directional,pointerVector};
+ // Poll fast only during active input. Keep disconnected/idle overhead low.
+ function pollDelay(p,now,lastInput){
+  const v=pointerVector(p);
+  return actionsForPad(p).length||v.x||v.y||now-lastInput<800?16:80;
+ }
+ const policy={actionsForPad,createRepeater,directional,pointerVector,pollDelay};
  if(typeof module!=='undefined'&&module.exports){module.exports=policy;return}
  if(!root.document||root.top!==root||root.SunnyController)return;
  const doc=root.document,embedded=!!root.__sunnyControllerEmbedded,music=embedded&&root.location.origin==='https://music.youtube.com';
  const repeater=createRepeater();
- let focused=null,active=false,padIndex=null,originalOutline=null,cursor=null,cursorMode=false,cursorX=0,cursorY=0,lastMotion=0,menu=null;
+ let focused=null,active=false,padIndex=null,originalOutline=null,cursor=null,cursorMode=false,cursorX=0,cursorY=0,lastMotion=0,lastInput=-Infinity,menu=null;
  const tabs=['Overview','Performance','Storage','Frost','Media','Games','Comms','Reminders','Chat','Nexus','Settings'];
  const selector='button,a[href],input:not([type=hidden]),textarea,select,summary,[role=button],[role=link],[role=menuitem],[role=tab],[role=option],[role=slider],[contenteditable=true],[tabindex]:not([tabindex="-1"])';
  function currentSection(){return doc.querySelector('main section:not([hidden])')}
@@ -100,7 +105,7 @@
   target.focus?.({preventScroll:true});target.click?.();
  }
  function moveCursor(p,now){
-  const v=pointerVector(p),dt=Math.min(55,Math.max(16,now-(lastMotion||now-32)));lastMotion=now;
+  const v=pointerVector(p),dt=Math.min(55,Math.max(1,now-(lastMotion||now-16)));lastMotion=now;
   if(!v.x&&!v.y)return;
   if(!cursorMode){
    clearFocus();const el=deepActive(),r=el?.getBoundingClientRect();
@@ -231,8 +236,10 @@
    if(!pad){status('Press a controller button while Sunny is focused.');if(padIndex!==null){repeater.reset();padIndex=null;active=false;hideCursor();closeMenu();clearFocus()}root.setTimeout(poll,150);return}
    if(padIndex!==pad.index){padIndex=pad.index;repeater.reset()}
    status('Controller connected · standard mapping')
-   const now=root.performance.now();moveCursor(pad,now);for(const action of repeater.tick(actionsForPad(pad),now))handle(action);
-   root.setTimeout(poll,32);
+   const now=root.performance.now(),actions=actionsForPad(pad),v=pointerVector(pad);
+   if(actions.length||v.x||v.y)lastInput=now;
+   moveCursor(pad,now);for(const action of repeater.tick(actions,now))handle(action);
+   root.setTimeout(poll,pollDelay(pad,now,lastInput));
   }catch{root.setTimeout(poll,250)}
  }
  root.setTimeout(poll,120);

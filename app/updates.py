@@ -142,9 +142,22 @@ def apply(root,job,pid):
             pointer=base/'backup.json'
             prior=load(pointer) if pointer.exists() else None
             save(pointer,dict(job=job.name,files=hashes))
-            proc=subprocess.Popen([str(root/'Sunny-Browser.exe')],cwd=root)
-            time.sleep(5)
-            require(proc.poll() is None,'New app exited early.')
+            # Newer builds publish a readiness marker after the dashboard loads.
+            # Older rollback builds retain the existing process-alive check.
+            handshake=version(ver(root))>=(7,5,0)
+            marker=job/'startup-ready'
+            cmd=[str(root/'Sunny-Browser.exe')]
+            if handshake:cmd.append('--update-ready='+job.name)
+            proc=subprocess.Popen(cmd,cwd=root)
+            if handshake:
+                deadline=time.monotonic()+45
+                while time.monotonic()<deadline and not marker.is_file() and proc.poll() is None:time.sleep(.25)
+                if not marker.is_file() or proc.poll() is not None:
+                    if proc.poll() is None:proc.terminate();proc.wait(timeout=10)
+                    raise RuntimeError('The new dashboard did not confirm startup. Restoring the previous build.')
+            else:
+                time.sleep(5)
+                require(proc.poll() is None,'New app exited early.')
         except Exception:
             swap(root,backup,job/'failed')
             if 'prior' in locals():
@@ -174,18 +187,37 @@ def action(d):
         target=Path(err.filename).name if err.filename else 'update process'
         raise ValueError('Access denied: '+target+' | '+str(err)) from err
     finally:LOCK.release()
+def cleanup_completed(home):
+    """Reclaim only completed updater scratch space; never delete the active rollback."""
+    def linked(p):
+        return p.is_symlink() or getattr(p,'is_junction',lambda:False)()
+    def completed(p):
+        marker=p/'completed'
+        return p.is_dir() and not linked(p) and marker.is_file() and not linked(marker)
+    try:
+        if linked(home):return
+        pointer=home/'backup.json'
+        if linked(pointer) or not pointer.is_file():return
+        last=load(pointer)['job']
+        if not re.fullmatch(r'build-[a-z0-9_]+',last):return
+        current=home/last
+        if not completed(current) or not (current/'previous').is_dir() or linked(current/'previous'):return
+        for prior in home.glob('build-*'):
+            if not re.fullmatch(r'build-[a-z0-9_]+',prior.name) or not completed(prior):continue
+            if prior.name!=last:
+                shutil.rmtree(prior,ignore_errors=True)
+            else:
+                for name in ('runner','new'):
+                    scratch=prior/name
+                    if scratch.is_dir() and not linked(scratch):shutil.rmtree(scratch,ignore_errors=True)
+    except (OSError,ValueError,KeyError,TypeError):
+        # Cleanup must not block checking for updates or restoring a backup.
+        pass
 def run(d):
     HOME.mkdir(exist_ok=True)
     config=HOME/'publisher.json';previous=HOME/'backup.json'
     op=d['op'];c=d.get('channel','stable')
-    if op=='info' and previous.exists():
-        # Remove only completed, obsolete updater work. Retain rollback and failed transactions.
-        last=load(previous)['job']
-        for prior in HOME.glob('build-*'):
-            if (prior/'completed').is_file() and (HOME/last/'completed').is_file():
-                shutil.rmtree(prior/'runner',ignore_errors=True)
-                if prior.name!=last and (HOME/last/'completed').is_file():
-                    shutil.rmtree(prior,ignore_errors=True)
+    if op=='info':cleanup_completed(HOME)
     if op=='connect':
         f=checkfeed(load(Path(d['path'])));save(config,f)
     if op=='disconnect':config.unlink(missing_ok=True)

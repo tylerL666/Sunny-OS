@@ -25,6 +25,13 @@ partial class Sunny : Form {
     WebView2 view=new WebView2();
     JavaScriptSerializer json=new JavaScriptSerializer(){MaxJsonLength=8000000};
     Process worker;
+    DateTime lastWorkerStart=DateTime.MinValue;
+    void EnsureWorker(){
+        if(worker!=null&&!worker.HasExited)return;
+        if(DateTime.UtcNow-lastWorkerStart<TimeSpan.FromSeconds(5))throw new Exception("Local service is recovering. Try again shortly.");
+        if(worker!=null){worker.Dispose();worker=null;}
+        StartWorker();
+    }
     Dictionary<string,string> games=new Dictionary<string,string>();
     static string localGamesFile=Path.Combine(state,"local-games.json");
     static bool LocalGamePath(string path){
@@ -55,6 +62,11 @@ partial class Sunny : Form {
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr value);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr win,int cmd);
     static Mutex single;
+    static string startupReceipt;
+    static void ConfirmStartup(){
+        if(String.IsNullOrEmpty(startupReceipt))return;
+        try{File.WriteAllText(startupReceipt,"ready");startupReceipt=null;}catch{}
+    }
     [STAThread] static void Main(string[] args) {
         try {
             bool first;
@@ -63,6 +75,16 @@ partial class Sunny : Form {
                 foreach(var p in Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName))
                     if(p.MainWindowTitle=="Sunny OS • MAGI"){ShowWindow(p.MainWindowHandle,9);SetForegroundWindow(p.MainWindowHandle);break;}
                 return;
+            }
+            var ready=args.FirstOrDefault(a=>a.StartsWith("--update-ready=",StringComparison.Ordinal));
+            if(ready!=null){
+                var job=ready.Substring("--update-ready=".Length);
+                if(System.Text.RegularExpressions.Regex.IsMatch(job,@"\Abuild-[a-z0-9_]+\z")){
+                    var target=Path.Combine(folder,".sunny-updates",job);
+                    if(Directory.Exists(target)&&File.Exists(Path.Combine(target,"ready"))&&
+                        (File.GetAttributes(target)&FileAttributes.ReparsePoint)==0)
+                        startupReceipt=Path.Combine(target,"startup-ready");
+                }
             }
             if(args.Contains("--login"))for(int n=0;n<12&&Screen.AllScreens.Length<2;n++)Thread.Sleep(1000);
             Application.EnableVisualStyles();
@@ -123,7 +145,8 @@ partial class Sunny : Form {
                 core.NavigationStarting+=(sender,e)=>{if(e.Uri!=home)e.Cancel=true;};
                 core.NewWindowRequested+=(sender,e)=>e.Handled=true;
                 core.WebMessageReceived+=Receive;
-                StartWorker();
+                EnsureWorker();
+                core.NavigationCompleted+=(sender,e)=>{if(e.IsSuccess&&core.Source==home&&worker!=null&&!worker.HasExited)ConfirmStartup();};
                 core.Navigate(home);
             }catch(Exception ex){
                 MessageBox.Show("Extract the entire folder and check the Microsoft Edge WebView2 Runtime.\n\n"+ex.Message,"Sunny OS");Close();
@@ -463,6 +486,7 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
         }
     }
     void StartWorker(){
+        lastWorkerStart=DateTime.UtcNow;
         worker=new Process();
         var info=new ProcessStartInfo(Path.Combine(folder,"runtime","python.exe"),"-B -u \""+Path.Combine(folder,"app","worker.py")+"\"");
         info.WorkingDirectory=folder;info.CreateNoWindow=true;info.UseShellExecute=false;
@@ -471,11 +495,12 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
         worker.StartInfo=info;
         worker.OutputDataReceived+=(sender,e)=>{
             string line=e.Data;
-            if(closed||String.IsNullOrEmpty(line)||!line.StartsWith("{"))return;
+            if(closed||!Object.ReferenceEquals(sender,worker)||String.IsNullOrEmpty(line)||!line.StartsWith("{"))return;
             try{BeginInvoke((Action)(()=>{if(!closed)view.CoreWebView2.PostWebMessageAsJson(line);}));}catch{}
         };
         worker.ErrorDataReceived+=(sender,e)=>{};
-        worker.Start();worker.BeginOutputReadLine();worker.BeginErrorReadLine();
+        try{worker.Start();worker.BeginOutputReadLine();worker.BeginErrorReadLine();}
+        catch{try{if(!worker.HasExited)worker.Kill();}catch{}worker.Dispose();worker=null;throw;}
     }
     object Preferences(){
         return new {login=File.Exists(shortcut),display=choice,monitors=Screen.AllScreens.Select(s=>new {id=s.DeviceName,name=s.DeviceName.Split('\\').Last()+"  ·  "+s.Bounds.Width+" × "+s.Bounds.Height+(s.Primary?"  ·  Primary":"")}).ToArray()};
@@ -644,7 +669,7 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
             case "phonelink":case "discover":case "artsearch":case "artfallback":case "cover":case "music":case "stats":case "games":case "scan":case "apply":case "media":case "drive":case "storage":break;
             default:throw new Exception("Unknown control.");
             }
-            if(worker.HasExited)throw new Exception("Local service stopped. Reopen Sunny OS.");
+            EnsureWorker();
             worker.StandardInput.WriteLine(System.Text.RegularExpressions.Regex.Replace(raw,@"[^\u0000-\u007F]",m=>"\\u"+((int)m.Value[0]).ToString("x4")));worker.StandardInput.Flush();
         }catch(Exception ex){Send(id,new{error=ex.GetBaseException().Message});}
     }

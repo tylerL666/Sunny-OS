@@ -107,7 +107,7 @@ internal static class Setup {
                             if (client == null) continue;
                             var name = Convert.ToString(client.GetValue("name"));
                             var pv = Convert.ToString(client.GetValue("pv"));
-                            if (name.IndexOf("WebView2", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                            if ((id.Equals("{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}", StringComparison.OrdinalIgnoreCase) || name.IndexOf("WebView2", StringComparison.OrdinalIgnoreCase) >= 0) &&
                                 !String.IsNullOrEmpty(pv) && pv != "0.0.0.0") return true;
                         }
                 }
@@ -118,7 +118,6 @@ internal static class Setup {
         if (!Environment.Is64BitOperatingSystem) throw new Exception("SunnyOS requires 64-bit Windows.");
         if (!File.Exists(PowerShell) || !File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Microsoft.NET\Framework64\v4.0.30319\csc.exe")))
             throw new Exception("Windows PowerShell 5.1 and the .NET Framework compiler are required.");
-        if (!WebViewInstalled()) throw new Exception("Microsoft Edge WebView2 Runtime is required. Install the Evergreen Runtime from Microsoft's website, then retry.");
         if (new DriveInfo(Path.GetPathRoot(Root)).AvailableFreeSpace < 1073741824L)
             throw new Exception("At least 1 GB of free space is required for installation.");
         if (Directory.Exists(Root) || File.Exists(Root)) throw new Exception("SunnyOS is already installed here. Open SunnyOS and use its Update Center. Setup will not overwrite it.");
@@ -140,7 +139,7 @@ internal static class Setup {
         shortcut.Description = "SunnyOS";
         shortcut.Save();
     }
-    static string Install(bool desktop) {
+    static string Install(bool desktop, bool allowRuntime) {
         Requirements();
         string parent = Path.GetDirectoryName(Root);
         Directory.CreateDirectory(parent);
@@ -148,6 +147,19 @@ internal static class Setup {
         try {
             Authenticate();
             Extract(stage);
+            if (!WebViewInstalled()) {
+                if (!allowRuntime) throw new Exception("WebView2 is required. Please retry and allow its installation.");
+                var command = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"" + Path.Combine(stage,"app","install-webview.ps1") + "\"";
+                using (var dependency = Process.Start(new ProcessStartInfo(PowerShell,command) {
+                    WorkingDirectory=stage,UseShellExecute=false,CreateNoWindow=true
+                })) {
+                    if (dependency==null) throw new Exception("Could not start WebView2 setup.");
+                    dependency.WaitForExit();
+                    if (dependency.ExitCode!=0 || !WebViewInstalled()) throw new Exception("WebView2 setup failed. Install the official Microsoft Evergreen Runtime and try again.");
+                }
+            }
+            File.Copy(Path.Combine(stage,"app","uninstall.ps1"),Path.Combine(stage,"Uninstall SunnyOS.ps1"));
+            File.WriteAllText(Path.Combine(stage,".sunny-setup"),"SunnyOS-Setup-v1");
             using (var p = Process.Start(new ProcessStartInfo(PowerShell, Arguments(stage, true)) {
                 WorkingDirectory = stage, UseShellExecute = false, CreateNoWindow = true
             })) {
@@ -158,9 +170,19 @@ internal static class Setup {
             Directory.Move(stage, Root);
         } finally { if (Directory.Exists(stage)) Directory.Delete(stage, true); }
         try {
+            using (var key=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\SunnyOS")) {
+                key.SetValue("DisplayName","SunnyOS");
+                key.SetValue("DisplayVersion",version);
+                key.SetValue("Publisher","SunnyOS");
+                key.SetValue("InstallLocation",Root);
+                key.SetValue("DisplayIcon",Path.Combine(Root,"source","Sunny.ico"));
+                key.SetValue("UninstallString","\""+PowerShell+"\" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \""+Path.Combine(Root,"Uninstall SunnyOS.ps1")+"\"");
+                key.SetValue("NoModify",1,RegistryValueKind.DWord);
+                key.SetValue("NoRepair",1,RegistryValueKind.DWord);
+            }
             Shortcut(Environment.GetFolderPath(Environment.SpecialFolder.Programs));
             if (desktop) Shortcut(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
-        } catch (Exception ex) { return "Installed. Shortcut creation failed: " + ex.Message + "\nOpen the installation folder to launch SunnyOS."; }
+        } catch (Exception ex) { return "Installed. Windows registration or shortcut creation failed: " + ex.Message + "\nOpen the installation folder to launch SunnyOS."; }
         return "Installed successfully. SunnyOS is ready.";
     }
     [STAThread]
@@ -193,8 +215,16 @@ internal static class Setup {
                 return;
             }
             bool makeDesktop = desktop.Checked;
+            bool allowRuntime = false;
+            try {
+                Requirements();
+                if (!WebViewInstalled()) {
+                    allowRuntime=MessageBox.Show(form,"SunnyOS requires Microsoft Edge WebView2 Runtime. Download and install the Microsoft-signed runtime now?","SunnyOS Setup",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+                    if(!allowRuntime)return;
+                }
+            }catch(Exception ex){status.Text=ex.Message;return;}
             busy = true; install.Enabled = false; desktop.Enabled = false; status.Text = "Verifying and installing SunnyOS. Please wait...";
-            try { status.Text = await Task.Run(() => Install(makeDesktop)); done = true; install.Text = "Open SunnyOS"; }
+            try { status.Text = await Task.Run(() => Install(makeDesktop,allowRuntime)); done = true; install.Text = "Open SunnyOS"; }
             catch (Exception ex) { status.Text = ex.Message; }
             finally { busy = false; install.Enabled = true; desktop.Enabled = !done; }
         };

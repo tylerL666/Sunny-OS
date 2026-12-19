@@ -84,11 +84,17 @@ jobs:
           } finally {
             $env:LOCALAPPDATA = $original
           }
-      - name: Artwork lookup and cache regression tests
+      - name: JavaScript and Python regression tests
         shell: powershell
         run: |
-          & node --test tests/art-policy.test.cjs tests/refinement.test.cjs tests/major-update.test.cjs tests/game-library.test.cjs
+          $tests = @(Get-ChildItem -LiteralPath 'tests' -Filter '*.test.cjs' -File | ForEach-Object { $_.FullName })
+          & node --test @tests
           if ($LASTEXITCODE -ne 0) { throw 'Artwork lookup tests failed.' }
+          foreach ($script in @('app/install-webview.ps1','app/uninstall.ps1','installer/Build-Setup.ps1')) {
+            $tokens = $null; $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path -LiteralPath $script).Path,[ref]$tokens,[ref]$errors)
+            if ($errors.Count) { throw "PowerShell syntax check failed: $script : $errors" }
+          }
           & python -m unittest discover -s tests -p 'test_*.py'
           if ($LASTEXITCODE -ne 0) { throw 'Artwork memory tests failed.' }
           foreach ($file in @('web/art.js','web/art-policy.js','web/clarity.js','web/awakening.js','web/music.js','web/library-art.js','web/updates.js','web/ui.js','web/rebuild.js','web/third.js','web/preferences.js','web/pulse.js','web/mirror.js','web/polish55.js','web/cloud-art.js','web/lyrics-policy.js','web/lyrics.js','web/game-policy.js')) {

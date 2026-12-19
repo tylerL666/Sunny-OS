@@ -170,7 +170,12 @@ let selectedJob=null,favoritesOnly=false,scanningGames=false
 const pendingCovers=[]
 let activeCovers=0
 function enqueueCover(job,priority=false){
- if(!job||!job.card.isConnected||job.status!=='idle')return
+ if(!job||!job.card.isConnected)return
+ if(priority&&job.status==='queued'){
+  const index=pendingCovers.indexOf(job);if(index>=0){pendingCovers.splice(index,1);pendingCovers.unshift(job);nextCover()}
+  return
+ }
+ if(job.status!=='idle')return
  job.status='queued'
  if(priority)pendingCovers.unshift(job);else pendingCovers.push(job)
  nextCover()
@@ -405,7 +410,7 @@ function warmGameHero(job){
    if(heroScore(candidate)>=heroScore(job.heroArt)){job.heroArt=candidate;rememberWarm(job,img);if(hoverWanted===job&&!$('Games').hidden&&!job.card.hidden&&($('gameHoverArt').checked||selectedJob===job))showGameHero(candidate)}
    if(fullHDHero(candidate))break
   }
- })().catch(()=>{}).finally(()=>{job.warmTask=null;warmActive--;pumpWarmHeroes()})
+ })().catch(()=>{}).finally(()=>{if(!stillNear(job)&&!warmHeroes.has(job))job.warmTried=false;job.warmTask=null;warmActive--;pumpWarmHeroes()})
 }
 function pumpWarmHeroes(){
  while(warmActive<4&&warmQueue.length){const job=warmQueue.shift();warmGameHero(job)}
@@ -422,8 +427,10 @@ function scheduleWarmHeroes(){
   const batch=nearby.slice(0,25).map(x=>x.job),batchSet=new Set(batch)
   // Preload covers and backgrounds in the same 25-game window. Cancel queued work outside it.
   for(let i=pendingCovers.length-1;i>=0;i--)if(!batchSet.has(pendingCovers[i])){pendingCovers[i].status='idle';pendingCovers.splice(i,1)}
+  if(selectedJob&&batchSet.has(selectedJob))enqueueCover(selectedJob,true)
   for(const job of batch)enqueueCover(job)
-  warmQueue=batch.filter(job=>!job.warmTask&&!warmHeroes.has(job)&&!job.warmTried);pumpWarmHeroes()
+  warmQueue=batch.filter(job=>!job.warmTask&&!warmHeroes.has(job)&&!job.warmTried);
+  if(selectedJob&&warmQueue.includes(selectedJob))warmQueue.unshift(warmQueue.splice(warmQueue.indexOf(selectedJob),1)[0]);pumpWarmHeroes()
  },40)
 }
 function fullHDHero(item){return safeHeroArt(item)&&item.width>=1920&&item.height>=1080}

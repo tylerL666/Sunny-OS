@@ -35,13 +35,13 @@
  }
  window.sunnyWakeControls=wake;
  const settings=$('Settings'),meter=$('signalMeter'),status=$('signalStatus'),gain=$('pulseGain');
- let baseline=0,previous=0,unchanged=0,serial=0,lastGood=0;
+ let baseline=0,previous=0,unchanged=0,serial=0,silentCount=0,watchdog;
  gain.value=String(Math.min(150,Math.max(25,Number(read('pulseGain',100))||100)));
  function gainLabel(){$('pulsePercent').textContent=gain.value+'%'}
  gainLabel();gain.oninput=gainLabel;gain.onchange=()=>save('pulseGain',Number(gain.value));
  function canSample(){return !document.hidden&&((open&&running)||(!settings.hidden&&!$('musicPrefs').hidden))&&react.checked&&!quiet()&&!!bridge}
  function resetSignal(){
-   baseline=previous=unchanged=level=0;
+   baseline=previous=unchanged=level=silentCount=0;
    light.style.opacity='0';meter.value=0;
  }
  function report(msg){if(status.textContent!==msg)status.textContent=msg}
@@ -69,21 +69,17 @@
    if(!canSample()||sampling)return;
    sampling=true;
    const token=serial;
+   // Watch only the active outstanding request rather than waking every half second.
+   clearTimeout(watchdog);watchdog=setTimeout(()=>{if(canSample()&&sampling&&token===serial){resetSignal();report('Waiting for Windows audio')}},1000);
    let peak=-1;
    try{const result=await api('outputpeak');if(Number.isFinite(result.peak))peak=result.peak}catch{}
-   sampling=false;
+   sampling=false;clearTimeout(watchdog);
    if(!canSample())return;
    if(token!==serial){peakTimer=setTimeout(sample,0);return}
    if(peak<0){resetSignal();report('Meter unavailable · retrying')}
-   else{signal(peak);lastGood=performance.now()}
-   peakTimer=setTimeout(sample,peak<0?1000:50);
+   else{silentCount=peak<.001?silentCount+1:0;signal(peak)}
+   peakTimer=setTimeout(sample,SunnyActivityPolicy.audioDelay(peak,open&&running,silentCount));
  }
- // Drop the glow if a failed WebView response leaves a pending request.
- setInterval(()=>{
-   if(canSample()&&sampling&&performance.now()-lastGood>1000){
-     resetSignal();report('Waiting for Windows audio');
-   }
- },500);
  function sync(){
    const active=!media.hidden&&!player.hidden;
    body.classList.toggle('nowStage',active);

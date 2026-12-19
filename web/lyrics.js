@@ -50,8 +50,9 @@
  function schedule(){
    clearTimeout(timer);
    if(!visible())return;
-   update();timer=setTimeout(schedule,180);
+   update();timer=setTimeout(schedule,SunnyActivityPolicy.lyricsDelay(!!track?.playing,timed,lines.length>0));
  }
+ window.sunnyLyricsWake=()=>{if(visible())schedule()};
  function stop(){generation++;request?.abort();request=null;clearTimeout(timer)}
  async function start(t){
    stop();const gen=generation,key=P.identity(t);

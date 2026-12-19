@@ -13,7 +13,7 @@ async function addresses(){
  }catch(e){note.textContent=e.message}
 }
 function close(msg){
- session++;on=false;window.phoneLinked=false;clearTimeout(timer);start.disabled=false;stop.hidden=true;ip.disabled=false;box.hidden=true;note.textContent=msg
+ session++;on=false;window.phoneLinked=false;window.refreshTelemetry?.();window.sunnyMusicWake?.();clearTimeout(timer);start.disabled=false;stop.hidden=true;ip.disabled=false;box.hidden=true;note.textContent=msg
  $('linkPin').textContent='';qr.getContext('2d').clearRect(0,0,qr.width,qr.height)
 }
 async function sendState(n){
@@ -23,7 +23,8 @@ async function sendState(n){
   const r=await request({op:'update',...metrics,title:track?.title||'',artist:track?.artist||'',playing:!!track?.playing,cover,message})
   if(n!==session)return
   if(!r.active)return close('Link closed or expired. Start again for a new code.')
-  window.phoneLinked=r.paired;box.hidden=r.paired;note.textContent=r.paired?'Paired · remote access active':'Scan the code and enter the six digits within 5 minutes.'
+  const changed=!!window.phoneLinked!==!!r.paired;
+  window.phoneLinked=r.paired;if(changed){window.refreshTelemetry?.();window.sunnyMusicWake?.()}box.hidden=r.paired;note.textContent=r.paired?'Paired · remote access active':'Scan the code and enter the six digits within 5 minutes.'
  }catch(e){note.textContent=e.message}
  if(n===session)timer=setTimeout(()=>sendState(n),1000)
 }

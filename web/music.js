@@ -28,7 +28,7 @@ function artNorm(s){return String(s||'').normalize('NFKC').toLowerCase().replace
 function albumKey(t){return 'album/'+JSON.stringify([t.artist,t.album||t.title])}
 let shown='',shownIdentity='',pendingClear,featuredImage
 const coverMemory=new Map(),nextMemory=new Map()
-let nextGeneration=0,nextSignature='',fastPollUntil=0,lastEmbeddedPoll=0
+let nextGeneration=0,nextSignature='',fastPollUntil=0
 const lookupGate=SunnyArtPolicy.createLookupGate();
 function prepareNext(meta){
  const next=meta?.next,key=SunnyArtPolicy.queueTrackKey(next);
@@ -220,19 +220,30 @@ function drawMusic(data,problem=''){
   const action=t?.playing?'Pause':'Play'
   if(b.title!==action){b.title=action;b.setAttribute('aria-label',action);if(t?.playing)b.innerHTML=pauseSvg;else b.replaceChildren(icon('play'))}
  }
- progress()
+ progress();window.sunnyLyricsWake?.()
 }
-let embeddedEpoch=0,checking=false
-// Poll only embedded metadata between slower Windows session scans.
-setInterval(async()=>{
- if(checking||(document.hidden&&!window.phoneLinked)||!$('listen').checked||!['auto','embedded'].includes(source)||!window.musicStarted)return
- const now=performance.now()
- const fast=now<fastPollUntil||(!$('Media').hidden&&track?.playing)
- if(now-lastEmbeddedPoll<(fast?175:450))return
- lastEmbeddedPoll=now;checking=true
- const current=serial
+let embeddedEpoch=0,checking=false,embeddedTimer=null,metaRequest=null;
+const activity=()=>({enabled:$('listen').checked,hidden:document.hidden,phone:!!window.phoneLinked,
+ media:!$('Media').hidden,playing:!!track?.playing,boost:performance.now()<fastPollUntil,
+ started:!!window.musicStarted,source});
+// Both music samplers share an in-flight metadata request for the same transport generation.
+function readEmbedded(){
+ const generation=serial;
+ if(metaRequest?.generation===generation)return metaRequest.promise;
+ const request={generation,promise:null};metaRequest=request;
+ request.promise=api('ytart').finally(()=>{if(metaRequest===request)metaRequest=null});
+ return request.promise;
+}
+function scheduleEmbedded(delay=SunnyActivityPolicy.embeddedDelay(activity())){
+ clearTimeout(embeddedTimer);embeddedTimer=setTimeout(pollEmbedded,delay);
+}
+window.sunnyMusicWake=()=>{if(!checking)scheduleEmbedded(0)};
+async function pollEmbedded(){
+ if(!SunnyActivityPolicy.canSampleEmbedded(activity())){scheduleEmbedded();return}
+ if(checking)return;
+ checking=true;const current=serial,started=performance.now();let failed=false;
  try{
-  const m=await api('ytart')
+  const m=await readEmbedded()
   if(serial!==current||!m.title||(!m.playing&&track?.id!=='embedded'))return
   if(track?.id==='embedded'&&track.title===m.title&&track.artist===m.artist&&track.album===m.album&&track.playing===m.playing){
    if(SunnyArtPolicy.newPlayerArt(track.urls,m.urls)){
@@ -250,8 +261,9 @@ setInterval(async()=>{
   sources.unshift({id:'embedded',name:'YouTube Music · SUNNY',playing:m.playing})
   drawMusic({sources,track:{...m,id:'embedded',name:'YouTube Music',seek:m.length>0}})
   prepareNext(m)
- }catch{}finally{checking=false}
-},175)
+ }catch{failed=true}finally{checking=false;const budget=SunnyActivityPolicy.embeddedDelay(activity());scheduleEmbedded(failed?Math.max(1000,budget):Math.max(25,budget-(performance.now()-started)))}
+}
+scheduleEmbedded()
 async function refreshMusic(){
  clearTimeout(playingTimer)
  if(!$('listen').checked){drawMusic({});return}
@@ -260,7 +272,7 @@ async function refreshMusic(){
  const request=serial,epoch=embeddedEpoch
  reading=true
  try{
-  const [meta,data]=await Promise.all([api('ytart').catch(()=>({})),api('music',{source:source==='embedded'?'auto':source,artKey}).catch(e=>({error:e.message}))])
+  const [meta,data]=await Promise.all([readEmbedded().catch(()=>({})),api('music',{source:source==='embedded'?'auto':source,artKey}).catch(e=>({error:e.message}))])
   if(meta.title){
    window.musicStarted=true
    data.sources=[{id:'embedded',name:'YouTube Music · SUNNY',playing:meta.playing},...(data.sources||[])]
@@ -280,22 +292,22 @@ async function refreshMusic(){
 async function control(key,ratio=0){
  if(['mute','down','up'].includes(key)){command('media',{key});return}
  serial++;
- if(['next','prev'].includes(key))fastPollUntil=performance.now()+1800
+ if(['next','prev','play','seek'].includes(key))fastPollUntil=performance.now()+1800
  try{
   if(track?.id==='embedded')await api('transport',{action:key,ratio})
   else if(track)await api('music',{source:track.id,cmd:key,ratio})
   else if(key!=='seek')await api('media',{key})
  }catch(e){toast(e.message)}
- serial++;clearTimeout(playingTimer);playingTimer=setTimeout(refreshMusic,275)
+ serial++;window.sunnyMusicWake();window.sunnyLyricsWake?.();clearTimeout(playingTimer);playingTimer=setTimeout(refreshMusic,275)
 }
-$('sources').onchange=()=>{source=$('sources').value;clearNext();serial++;refreshMusic()}
+$('sources').onchange=()=>{source=$('sources').value;clearNext();serial++;window.sunnyMusicWake();refreshMusic()}
 $('seek').oninput=()=>{dragging=true;progress()}
 $('seek').onchange=()=>{dragging=false;const ratio=$('seek').value/1000;if(track){track.position=track.length*ratio;stamp=performance.now();control('seek',ratio)}}
 $('yt').onclick=$('musicHome').onclick=()=>command('ytmusic',siteTheme())
 $('refreshMusic').onclick=()=>{serial++;artKey='';lastArtRetry=-Infinity;if(track)refreshCover(true);refreshMusic()}
 $('listen').checked=read('listen',true)
-$('listen').onchange=()=>{save('listen',$('listen').checked);clearNext();serial++;source='auto';refreshMusic()}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMusic()})
+$('listen').onchange=()=>{save('listen',$('listen').checked);clearNext();serial++;source='auto';window.sunnyMusicWake();refreshMusic()}
+document.addEventListener('visibilitychange',()=>{window.sunnyMusicWake();if(!document.hidden)refreshMusic()})
 setInterval(()=>{if(!document.hidden&&track?.playing&&(!$('Media').hidden||!$('Overview').hidden))progress()},500)
 refreshMusic()
 

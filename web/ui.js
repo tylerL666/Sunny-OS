@@ -55,6 +55,7 @@ function show(page){
  if(page==='Comms')command('discord',siteTheme());
  if(page==='Settings'){getPrefs()}
  if(window.refreshTelemetry)window.refreshTelemetry()
+ window.sunnyMusicWake?.()
  if(page==='Games'){if(!gameScanned)loadGames();else window.sunnyRestoreGameScene?.()}
 }
 document.querySelectorAll('[data-page]').forEach(b=>{if(b.dataset.icon)b.prepend(icon(b.dataset.icon));b.onclick=()=>show(b.dataset.page)})
@@ -138,9 +139,16 @@ function stats(data){
  }
 }
 let pending=false,timer,lastTelemetry=0
-function telemetryDelay(){return document.hidden&&!window.phoneLinked?30000:window.phoneLinked||!$('Overview').hidden||!$('Performance').hidden||!$('Storage').hidden?4000:12000}
-window.refreshTelemetry=()=>{if(pending)return;const visible=!$('Overview').hidden||!$('Performance').hidden||!$('Storage').hidden;if(visible||performance.now()-lastTelemetry>4000)poll()};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.refreshTelemetry()})
+function telemetryVisible(){return !$('Overview').hidden||!$('Performance').hidden||!$('Storage').hidden}
+function telemetryDelay(){return window.SunnyActivityPolicy?.telemetryDelay({hidden:document.hidden,phone:!!window.phoneLinked,visible:telemetryVisible()})??(window.phoneLinked||!document.hidden&&telemetryVisible()?4000:30000)}
+window.refreshTelemetry=()=>{
+ if(pending)return;
+ if(window.phoneLinked||!document.hidden&&telemetryVisible()){
+  if(performance.now()-lastTelemetry>3000)poll();
+  else{clearTimeout(timer);timer=setTimeout(poll,4000)}
+ }else{clearTimeout(timer);timer=setTimeout(poll,telemetryDelay())}
+};
+document.addEventListener('visibilitychange',()=>window.refreshTelemetry())
 async function poll(){
  if(pending)return
  pending=true;clearTimeout(timer);$('retry').disabled=true;lastTelemetry=performance.now()
@@ -683,7 +691,8 @@ $('alerts').onclick=async()=>{if(!('Notification'in window))return toast('Notifi
 $('add').onsubmit=e=>{e.preventDefault();const at=Date.parse($('when').value),text=$('what').value.trim()
  if(!text||!Number.isFinite(at)||at<=Date.now())return toast('Enter a reminder and a future time.')
  reminders.push({at,text});reminders.sort((a,b)=>a.at-b.at);save('reminders',reminders);drawReminders();$('add').reset()}
-function tick(){greeting();for(const r of reminders)if(!r.sent&&r.at<=Date.now()){
+let lastClockMinute=-1;
+function tick(){const minute=Math.floor(Date.now()/60000);if(minute!==lastClockMinute){lastClockMinute=minute;greeting()}for(const r of reminders)if(!r.sent&&r.at<=Date.now()){
  r.sent=true;save('reminders',reminders);drawReminders();toast(r.text)
  try{if(Notification.permission==='granted')new Notification('Sunny reminder',{body:r.text})}catch{}
 }}

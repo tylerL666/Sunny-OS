@@ -15,7 +15,7 @@
   }
   const token=JSON.stringify(data)
   if(token===last||(!mounted&&!data.visible))return
-  last=token;mounted=data.visible;if(mounted)window.musicStarted=true
+  last=token;mounted=data.visible;if(mounted&&!window.musicStarted){window.musicStarted=true;window.sunnyMusicWake?.()}
   api('musiclayout',data).catch(e=>{last='';mounted=false;$('musicStatus').textContent=e.message})
  }
  function mode(on,remember=false){
@@ -51,7 +51,7 @@
 
  for(const b of tabs.querySelectorAll('[data-tool]'))b.onclick=()=>{
   if(b.dataset.tool==='reload'&&!mounted){last='';schedule();return}
-  if(b.dataset.tool==='close')window.musicStarted=false;command('musicaction',{action:b.dataset.tool})
+  if(b.dataset.tool==='close'){window.musicStarted=false;window.sunnyMusicWake?.()}command('musicaction',{action:b.dataset.tool})
  }
  const ro=new ResizeObserver(schedule)
  for(const el of [tabs,document.querySelector('header'),$('notice'),mini,document.querySelector('aside')])if(el)ro.observe(el)

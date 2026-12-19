@@ -1,0 +1,48 @@
+import sys
+import unittest
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'app'))
+import gameart
+
+class GameArtwork(unittest.TestCase):
+    def test_catalog_exact_only_and_https_hosts(self):
+        def request(endpoint,params):
+            self.assertEqual(params['query'],'like:Example™: Game')
+            return {'products':[
+                {'title':'Example Game 2','coverVertical':'https://images.gog-statics.com/wrong.jpg'},
+                {'title':'Example Game','coverVertical':'https://evil.test/inject.jpg'},
+                {'title':'Example Game','coverVertical':'https://images.gog-statics.com/right.jpg','coverHorizontal':'https://images.gog-statics.com/hero.jpg','slug':'example_game'},
+            ]}
+        covers,heroes=gameart.gog_results('Example™: Game',request)
+        self.assertEqual([a['url'] for a in covers],['https://images.gog-statics.com/right.jpg'])
+        self.assertEqual(heroes[0]['source'],'GOG')
+        self.assertFalse(gameart.allowed('https://images.gog-statics.com.evil.test/file'))
+        self.assertFalse(gameart.allowed('https://evil.test@images.gog-statics.com/file'))
+        self.assertFalse(gameart.allowed('http://images.gog-statics.com/file'))
+    def test_wikipedia_requires_exact_game_and_portrait(self):
+        def pg(title,desc,filename,w,h):
+            return {'title':title,'terms':{'description':[desc]},'pageimage':filename,
+                    'thumbnail':{'width':w,'height':h,'source':'https://upload.wikimedia.org/x/'+filename}}
+        def request(endpoint,params):
+            return {'query':{'pages':[
+                pg('Example (video game)','2020 video game','Example_cover.jpg',400,600),
+                pg('Example 2','2020 video game','wrong.jpg',400,600),
+                pg('Example','person','person.jpg',400,600),
+                pg('Example','video game','logo.png',400,600),
+                pg('Example','video game','cover-art.jpg',900,500),
+            ]}}
+        covers,heroes=gameart.wiki_results('Example',request)
+        self.assertEqual(len(covers),1)
+        self.assertEqual(len(heroes),1)
+        self.assertIn('File:',covers[0]['page'])
+    def test_provider_failure_and_publisher_art(self):
+        def request(endpoint,params):
+            if endpoint==gameart.GOG:raise OSError('offline')
+            return {'query':{'pages':[]}}
+        self.assertEqual(gameart.lookup('Example',request),{'covers':[],'heroes':[]})
+        self.assertEqual(gameart.official('battlenet://ZEUS','Cold War')['hero']['source'],'Battle.net')
+        self.assertEqual(gameart.official('steam://rungameid/123','Other'),{})
+        # Invalid catalog record previously associated the Cold War image with Diablo.
+        self.assertEqual(gameart.official('battlenet://OSI','Diablo II'),{})
+
+if __name__=='__main__':unittest.main()

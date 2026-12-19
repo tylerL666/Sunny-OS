@@ -3,7 +3,7 @@ import ctypes as ct
 import json, os, re, secrets, shutil, subprocess, sys, threading, time, webbrowser
 
 from pathlib import Path
-import frost,covers,hashlib,battlenet,steamtime
+import frost,covers,hashlib,battlenet,steamtime,gameart
 
 ROOT=Path(__file__).resolve().parent
 WIN=os.name=='nt'
@@ -75,6 +75,7 @@ def games():
         key=secrets.token_hex(12)
         routes[key]=uri
         result.append(dict(id=key,title=name,source=source,artId=hashlib.sha256(uri.encode()).hexdigest(),steamId=uri.split("/")[-1] if source=="Steam" else ""))
+        if source=="Battle.net":result[-1]["publisherArt"]=gameart.official(uri,name)
         if source=="Steam":result[-1]["playMinutes"]=minutes.get(uri.split("/")[-1])
         elif uri=="battlenet://ZEUS":result[-1]["steamId"]="1985810"  # artwork only, launch stays Battle.net
     ROUTES.update(routes)
@@ -87,6 +88,7 @@ def action(key,data):
         root=reg(winreg.HKEY_CURRENT_USER,r'Software\Valve\Steam','SteamPath')
         return dict(art=covers.local(root,uri.split('/')[-1]))
     if key=='artsearch':return dict(items=covers.search(data.get('query','')))
+    if key=='artfallback':return gameart.lookup(data.get('title',''))
     if key=='stats':return telemetry()
     if key=='games':return dict(games=games())
     if key in ('scan','apply'):
@@ -114,6 +116,7 @@ def action(key,data):
         os.startfile(drive+'\\')
     else:raise ValueError('Unknown command.')
     return dict(ok=True)
+
 
 
 

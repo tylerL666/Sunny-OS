@@ -577,6 +577,12 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
             case "mirrorscan":Send(id,ScanMirror());return;
             case "mirrorplace":
                 try{Send(id,PositionMirror(d));}catch{DetachMirror();throw;}return;
+            case "gameartsource":
+                Uri artSource;
+                if(!Uri.TryCreate((string)d["url"],UriKind.Absolute,out artSource)||artSource.Scheme!="https"||!artSource.IsDefaultPort||!string.IsNullOrEmpty(artSource.UserInfo)||
+                    !new[]{"www.gog.com","en.wikipedia.org","bnetproduct-a.akamaihd.net","store.steampowered.com","www.steamgriddb.com"}.Contains(artSource.Host))
+                    throw new Exception("Artwork source unavailable.");
+                External(artSource.AbsoluteUri);Send(id,new{ok=true});return;
             case "mirrorsetup":External("https://github.com/leapbtw/uxplay-windows/releases");Send(id,new{ok=true});return;
             case "linksearch":
                 string query=((string)d["query"]).Trim();
@@ -585,7 +591,7 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
                 StopListening();voiceBusy=true;voiceSerial++;
                 VoiceSearch(query,voiceSerial);
                 Send(id,new{status="Searching for "+query});return;
-            case "phonelink":case "discover":case "artsearch":case "cover":case "music":case "stats":case "games":case "scan":case "apply":case "media":case "drive":case "storage":break;
+            case "phonelink":case "discover":case "artsearch":case "artfallback":case "cover":case "music":case "stats":case "games":case "scan":case "apply":case "media":case "drive":case "storage":break;
             default:throw new Exception("Unknown control.");
             }
             if(worker.HasExited)throw new Exception("Local service stopped. Reopen Sunny OS.");
@@ -593,4 +599,5 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
         }catch(Exception ex){Send(id,new{error=ex.GetBaseException().Message});}
     }
 }
+
 

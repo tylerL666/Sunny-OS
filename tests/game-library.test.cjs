@@ -51,3 +51,20 @@ test('modded game shortcuts keep their native arguments and survive refresh',()=
  assert.match(source,/UseShellExecute=path\.EndsWith\("\.lnk"/);
  assert.match(ui,/api\('localgames'\)/);
 });
+
+test('non-Steam cover fallback and hover art remain optional and bounded',()=>{
+ const ui=read('web/ui.js'),html=read('web/index.html'),css=read('web/games.css');
+ assert.match(ui,/api\('artfallback'/);
+ assert.match(ui,/safeGameArt\(g.publisherArt\?\.cover\)/);
+ assert.match(ui,/coverRemote\//);
+ assert.match(ui,/artCatalogCache.size>180/);
+ assert.match(ui,/setTimeout\(runGameHover,220\)/);
+ assert.match(ui,/hoverToken/);
+ assert.match(ui,/hoverBusy/);
+ assert.match(ui,/naturalWidth\/img.naturalHeight<1.4/);
+ assert.match(html,/id="gameHoverArt"/);
+ assert.match(html,/https:\/\/images.gog-statics.com/);
+ assert.match(html,/https:\/\/upload.wikimedia.org/);
+ assert.match(css,/#gameHoverBackdrop.visible/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+});

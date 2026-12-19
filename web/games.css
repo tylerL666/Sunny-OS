@@ -71,3 +71,15 @@
  #Games #gameList{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){#Games .gameCard,#Games .poster img{transition:none}}
+
+/* Preview only the Games backdrop, with one decoded landscape at a time. */
+#Games{position:relative;isolation:isolate}
+body:has(#Games:not([hidden])) main>header{position:relative;z-index:2}
+#gameHoverBackdrop{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;opacity:0;transition:opacity .28s ease;background:var(--base)}
+#gameHoverBackdrop.visible{opacity:1}
+#gameHoverImage{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+#gameHoverBackdrop::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#080c16d9 0%,#080c1699 42%,#080c1666 100%),linear-gradient(0deg,#080c16bd 0%,transparent 70%)}
+#Games .gameShelfMenu{position:absolute;right:0;top:calc(100% + 6px);z-index:8;min-width:245px;background:color-mix(in srgb,var(--base) 94%,#111a27);border:1px solid var(--game-edge);border-radius:12px;padding:8px;box-shadow:0 8px 24px #0006}
+#Games .gameShelfMenu label{position:static;display:flex;align-items:center;gap:8px;min-width:0;padding:8px;background:none;border:0;box-shadow:none;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){#gameHoverBackdrop{transition:none}}
+#Games:has(#gameHoverBackdrop.visible) .gameFeature{background:linear-gradient(112deg,#090e1ae8 0%,#101b2bad 48%,#101b2b6b 100%);border-color:#ffffff35}

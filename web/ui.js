@@ -288,7 +288,7 @@ function clearGameHover(){
 }
 window.sunnyClearGameHover=clearGameHover
 function previewLoadedCover(job){
- if(hoverWanted!==job||!job.card.classList.contains('loaded')||!job.img.naturalWidth)return false
+ if(gameLayout==='cinema'||hoverWanted!==job||!job.card.classList.contains('loaded')||!job.img.naturalWidth)return false
  const background=$('gameHoverImage');background.src=job.img.src;background.title='Cover preview: '+job.g.title
  $('gameHoverBackdrop').classList.add('poster-preview','visible');return true
 }
@@ -310,7 +310,9 @@ function restoreGameScene(){
 }
 window.sunnyRestoreGameScene=restoreGameScene
 function setGameLayout(value,remember=true){
- gameLayout=value==='grid'?'grid':'cinema'
+ const next=value==='grid'?'grid':'cinema'
+ if(next!==gameLayout)clearGameHover()
+ gameLayout=next
  $('Games').dataset.layout=gameLayout
  toggleGameControls(false)
  setGameSearch(gameLayout==='grid'||!!$('search').value)
@@ -451,7 +453,18 @@ $('gameSearchToggle').onclick=()=>setGameSearch(!$('gameSearchDock').classList.c
 $('gameMenuClose').onclick=()=>toggleGameControls(false)
 $('Games').addEventListener('contextmenu',e=>{if(gameLayout==='cinema'&&!$('gameControlPanel').contains(e.target)){e.preventDefault();toggleGameControls(true)}})
 $('Games').addEventListener('keydown',e=>{if(gameLayout==='cinema'&&e.key==='Escape'){toggleGameControls(false);if($('gameSearchDock').classList.contains('search-open')){setGameSearch(false);if($('search').value){$('search').value='';filterGameCards()}}}})
-$('gameList').addEventListener('wheel',e=>{const shelf=$('gameList');if(gameLayout==='cinema'&&Math.abs(e.deltaY)>Math.abs(e.deltaX)&&shelf.scrollWidth>shelf.clientWidth){e.preventDefault();shelf.scrollLeft+=e.deltaY}},{passive:false})
+function handleGameWheel(e){
+ const page=$('Games'),shelf=$('gameList')
+ if(page.hidden||gameLayout!=='cinema'||e.ctrlKey||e.defaultPrevented||page.classList.contains('library-menu-open')&&$('gameControlPanel').contains(e.target)||$('gameSearchDock').contains(e.target)||e.target?.closest?.('dialog, aside, input, select, textarea'))return
+ const delta=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY
+ if(!Number.isFinite(delta)||!delta)return
+ e.preventDefault()
+ // Pixel, line and page wheel events all drive the same horizontal shelf.
+ const unit=e.deltaMode===1?40:e.deltaMode===2?shelf.clientWidth:1
+ const limit=Math.max(0,shelf.scrollWidth-shelf.clientWidth)
+ shelf.scrollLeft=Math.max(0,Math.min(limit,(shelf.scrollLeft||0)+delta*unit))
+}
+document.addEventListener('wheel',handleGameWheel,{passive:false})
 setGameLayout(gameLayout,false)
 $('gameSort').value=read('gameSort','name');if(!$('gameSort').value)$('gameSort').value='name'
 $('gameSort').onchange=()=>{save('gameSort',$('gameSort').value);filterGameCards()}

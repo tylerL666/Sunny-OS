@@ -160,7 +160,7 @@ body:has(#Games[data-layout="cinema"]:not([hidden])) #gameHoverBackdrop::after{
  display:flex;gap:clamp(10px,1.1vw,19px);padding:clamp(12px,1.3vw,24px);align-items:center;
  border:1px solid #b5d1ee30;border-radius:24px;background:linear-gradient(135deg,#17273796,#0c152b9c);
  backdrop-filter:blur(18px) saturate(1.1);box-shadow:0 14px 40px #02060c66;
- scroll-snap-type:x mandatory;scrollbar-width:none;overflow-x:auto;overflow-y:hidden
+ scroll-snap-type:none;scrollbar-width:none;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain
 }
 #Games[data-layout="cinema"] #gameList::-webkit-scrollbar{display:none}
 #Games[data-layout="cinema"] .gameCard{
@@ -169,7 +169,7 @@ body:has(#Games[data-layout="cinema"]:not([hidden])) #gameHoverBackdrop::after{
 }
 #Games[data-layout="cinema"] .gameCard .poster{aspect-ratio:1;border-radius:13px}
 #Games[data-layout="cinema"] .gameCard .poster img{object-fit:cover;object-position:center 40%}
-#Games[data-layout="cinema"] .gameCard .poster img.wide{object-fit:contain}
+#Games[data-layout="cinema"] .gameCard .poster img.wide{object-fit:cover;object-position:center}
 #Games[data-layout="cinema"] .gameCard .gameFoot{display:none}
 #Games[data-layout="cinema"] .gameCard.selected{border-color:var(--accent);box-shadow:0 0 0 1px #ffffff70}
 #Games[data-layout="cinema"] .gameCard:is(:hover,:focus-within){border-color:var(--ice);box-shadow:0 0 0 1px #ffffff66}
@@ -182,3 +182,6 @@ body:has(#Games[data-layout="cinema"]:not([hidden])) #gameHoverBackdrop::after{
 
 /* Native image proportions, edge-to-edge; no enlargement filter on landscape art. */
 #gameHoverBackdrop:not(.poster-preview) #gameHoverImage{object-fit:cover;object-position:center;image-rendering:auto;filter:none;transform:none}
+
+/* Full-screen gallery keeps vertical scrolling confined to its options panel. */
+body:has(#Games[data-layout="cinema"]:not([hidden])){overflow:hidden}

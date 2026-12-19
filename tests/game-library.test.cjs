@@ -79,6 +79,7 @@ test('hover renders loaded art immediately even offline; online hero replaces it
  const card=element();card.isConnected=true;card.classList.add('loaded');
  const loaded={g:{title:'Example',steamId:'123',publisherArt:{hero:{url:'https://images.gog-statics.com/hero.jpg',source:'GOG'}}},card,img:{src:'blob:local-cover',naturalWidth:400}};
  games.onclick();
+ ids.get('gameLayout').onclick(); // grid retains the optional low-resolution preview
  ids.get('onlineArt').checked=false;
  context.queueGameHover(loaded);
  assert.equal(ids.get('gameHoverBackdrop').classList.contains('visible'),true);
@@ -113,22 +114,22 @@ test('cinema is default, selected artwork survives hover exit, and grid can be r
  const {context,ids,element,games,settings}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
  assert.equal(ids.get('Games').dataset.layout,'cinema');
  games.onclick();
- ids.get('onlineArt').checked=false;
- const makeJob=title=>{const card=element();card.isConnected=true;card.classList.add('loaded');return {card,g:{title},img:{src:'blob:'+title,naturalWidth:500}}};
+ ids.get('onlineArt').checked=true;
+ const makeJob=title=>{const card=element();card.isConnected=true;card.classList.add('loaded');return {card,g:{title},img:{src:'blob:'+title,naturalWidth:500},heroArt:{url:'https://images.gog-statics.com/'+title+'.jpg',source:'GOG',width:1920,height:1080}}};
  context.testSelection=makeJob('Selected');context.testHover=makeJob('Hovered');
  vm.runInContext('selectedJob=testSelection;restoreGameScene()',context);
- assert.equal(ids.get('gameHoverImage').src,'blob:Selected');
+ assert.equal(ids.get('gameHoverImage').src,'https://images.gog-statics.com/Selected.jpg');
  context.queueGameHover(context.testHover);
- assert.equal(ids.get('gameHoverImage').src,'blob:Hovered');
+ assert.equal(ids.get('gameHoverImage').src,'https://images.gog-statics.com/Hovered.jpg');
  context.restoreGameScene();
- assert.equal(ids.get('gameHoverImage').src,'blob:Selected');
+ assert.equal(ids.get('gameHoverImage').src,'https://images.gog-statics.com/Selected.jpg');
  ids.get('gameLayout').onclick();
  assert.equal(ids.get('Games').dataset.layout,'grid');
  assert.equal(ids.get('gameHoverBackdrop').classList.contains('visible'),false);
  assert.equal(ids.get('gamePrev').hidden,true);
  ids.get('gameLayout').onclick();
  assert.equal(ids.get('Games').dataset.layout,'cinema');
- assert.equal(ids.get('gameHoverImage').src,'blob:Selected');
+ assert.equal(ids.get('gameHoverImage').src,'https://images.gog-statics.com/Selected.jpg');
  settings.onclick();
  assert.equal(ids.get('gameHoverBackdrop').classList.contains('visible'),false);
  games.onclick();
@@ -179,4 +180,38 @@ test('cinema prefers true 1080p-or-better hero images without stretching',()=>{
  assert.match(ui,/naturalWidth\/1920,img.naturalHeight\/1080/);
  assert.match(ui,/library_hero_2x.jpg/);
  assert.match(css,/#gameHoverImage\{width:100%;height:100%;object-fit:cover;object-position:center/);
+});
+
+test('wheel scrolls cinema horizontally from background and shelf, respects wheel units and other pages',()=>{
+ const {boot}=require('./startup-smoke.cjs');
+ const {context,ids,games,settings,element}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
+ games.onclick();
+ const shelf=ids.get('gameList');shelf.scrollWidth=4000;shelf.clientWidth=1000;shelf.scrollLeft=0;
+ function wheel(deltaY,deltaMode=0,deltaX=0,target=element(),ctrlKey=false){
+  let prevented=false;
+  context.handleGameWheel({deltaX,deltaY,deltaMode,target,ctrlKey,preventDefault(){prevented=true}});
+  return prevented;
+ }
+ assert.equal(wheel(100),true);assert.equal(shelf.scrollLeft,100);
+ assert.equal(wheel(3,1,0,shelf),true);assert.equal(shelf.scrollLeft,220);
+ assert.equal(wheel(0,0,-50),true);assert.equal(shelf.scrollLeft,170);
+ assert.equal(wheel(-1000),true);assert.equal(shelf.scrollLeft,0);
+ assert.equal(wheel(9,2),true);assert.equal(shelf.scrollLeft,3000);
+ assert.equal(wheel(50,0,0,ids.get('gameSearchDock')),false);
+ assert.equal(wheel(50,0,0,element(),true),false);
+ ids.get('Games').classList.add('library-menu-open');
+ assert.equal(wheel(50,0,0,ids.get('gameControlPanel')),false);
+ ids.get('gameLayout').onclick();assert.equal(wheel(-100),false);
+ ids.get('gameLayout').onclick();settings.onclick();assert.equal(wheel(-100),false);
+ assert.equal(shelf.scrollLeft,3000);
+});
+test('cinema fills square tiles without letterboxing and never stretches a blurry poster into wallpaper',()=>{
+ const {boot}=require('./startup-smoke.cjs');
+ const {context,ids,games,element}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
+ games.onclick();ids.get('onlineArt').checked=false;
+ const card=element();card.classList.add('loaded');
+ context.queueGameHover({card,g:{title:'Example'},img:{src:'blob:small',naturalWidth:400}});
+ assert.equal(ids.get('gameHoverBackdrop').classList.contains('visible'),false);
+ assert.match(read('web/games.css'),/data-layout="cinema"[^{}]*img\.wide\{object-fit:cover/);
+ assert.match(read('web/games.css'),/scroll-snap-type:none;scrollbar-width:none/);
 });

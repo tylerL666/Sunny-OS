@@ -168,8 +168,9 @@ body:has(#Games[data-layout="cinema"]:not([hidden])) #gameHoverBackdrop::after{
  scroll-snap-align:start;overflow:hidden
 }
 #Games[data-layout="cinema"] .gameCard .poster{aspect-ratio:1;border-radius:13px}
-#Games[data-layout="cinema"] .gameCard .poster img{object-fit:cover;object-position:center 40%}
-#Games[data-layout="cinema"] .gameCard .poster img.wide{object-fit:cover;object-position:center}
+#Games[data-layout="cinema"] .gameCard .poster img:not(.tileFill){object-fit:contain;object-position:center;transition:none;z-index:1}
+#Games .poster img.tileFill{display:none}
+#Games[data-layout="cinema"] .gameCard.non-square.loaded .poster img.tileFill{display:block;object-fit:cover;filter:blur(14px) brightness(.61);transform:scale(1.14);z-index:0;transition:none}
 #Games[data-layout="cinema"] .gameCard .gameFoot{display:none}
 #Games[data-layout="cinema"] .gameCard.selected{border-color:var(--accent);box-shadow:0 0 0 1px #ffffff70}
 #Games[data-layout="cinema"] .gameCard:is(:hover,:focus-within){border-color:var(--ice);box-shadow:0 0 0 1px #ffffff66}
@@ -185,3 +186,8 @@ body:has(#Games[data-layout="cinema"]:not([hidden])) #gameHoverBackdrop::after{
 
 /* Full-screen gallery keeps vertical scrolling confined to its options panel. */
 body:has(#Games[data-layout="cinema"]:not([hidden])){overflow:hidden}
+
+body:has(#Games[data-layout="cinema"]:not([hidden])) #gameHoverBackdrop{transition:none}
+
+#gameHoverBackdrop.hero-fit::before{content:"";position:absolute;inset:0;background-image:var(--hero-fill);background-size:cover;background-position:center;filter:blur(20px) brightness(.55);transform:scale(1.05)}
+#gameHoverBackdrop.hero-fit:not(.poster-preview) #gameHoverImage{position:relative;object-fit:contain}

@@ -58,10 +58,10 @@ test('non-Steam cover fallback and hover art remain optional and bounded',()=>{
  assert.match(ui,/safeGameArt\(g.publisherArt\?\.cover\)/);
  assert.match(ui,/coverRemote\//);
  assert.match(ui,/artCatalogCache.size>180/);
- assert.match(ui,/setTimeout\(runGameHover,220\)/);
+ assert.match(ui,/setTimeout\(runGameHover,0\)/);
  assert.match(ui,/hoverToken/);
  assert.match(ui,/hoverBusy/);
- assert.match(ui,/naturalWidth\/img.naturalHeight<1.4/);
+ assert.match(ui,/naturalWidth\/img.naturalHeight>=1.4/);
  assert.match(html,/id="gameHoverArt"/);
  assert.match(html,/https:\/\/images.gog-statics.com/);
  assert.match(html,/https:\/\/upload.wikimedia.org/);
@@ -212,7 +212,7 @@ test('cinema fills square tiles without letterboxing and never stretches a blurr
  const card=element();card.classList.add('loaded');
  context.queueGameHover({card,g:{title:'Example'},img:{src:'blob:small',naturalWidth:400}});
  assert.equal(ids.get('gameHoverBackdrop').classList.contains('visible'),false);
- assert.match(read('web/games.css'),/data-layout="cinema"[^{}]*img\.wide\{object-fit:cover/);
+ assert.match(read('web/games.css'),/data-layout="cinema"[^{}]*img:not\(\.tileFill\)\{object-fit:contain/);
  assert.match(read('web/games.css'),/scroll-snap-type:none;scrollbar-width:none/);
 });
 
@@ -234,4 +234,29 @@ test('missing landscape searches exact matching alternative Steam artwork before
  assert.match(ids.get('gameHeroSource').textContent,/Example Artist/);
  assert.ok(context.calls.some(c=>c[0]==='artsearch'));
  assert.ok(context.calls.some(c=>c[1]==='concept'));
+});
+
+test('nearby hero preloading retains decoded art, displays on hover without another decode, and caps memory',async()=>{
+ const vm=require('node:vm'),{boot}=require('./startup-smoke.cjs');
+ const {context,ids,games,element,settings}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
+ games.onclick();ids.get('onlineArt').checked=true;
+ let decodes=0;
+ context.Image=class{decode(){decodes++;return Promise.resolve()}get naturalWidth(){return 2560}get naturalHeight(){return 1440}};
+ const job={card:element(),g:{title:'Warm game',steamId:'123'}};
+ context.warmGameHero(job);await job.warmTask;
+ assert.equal(decodes,1);assert.equal(job.heroArt.width,2560);
+ assert.equal(ids.get('gameHoverBackdrop').classList.contains('visible'),false);
+ context.queueGameHover(job);assert.equal(ids.get('gameHoverImage').src,job.heroArt.url);assert.equal(decodes,1);
+ for(let i=0;i<12;i++)context.rememberWarm({card:element()},new context.Image());
+ assert.ok(vm.runInContext('warmPixels<=MAX_WARM_PIXELS&&warmHeroes.size<=MAX_WARM_HEROES',context));
+ settings.onclick();assert.equal(vm.runInContext('warmHeroes.size',context),0);
+});
+test('wide backgrounds use a sharp complete foreground and only fill the unused margins',()=>{
+ const {boot}=require('./startup-smoke.cjs');
+ const {context,ids,games}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
+ games.onclick();context.showGameHero({url:'https://images.gog-statics.com/hero.jpg',source:'GOG',width:3840,height:1240});
+ assert.equal(ids.get('gameHoverBackdrop').classList.contains('hero-fit'),true);
+ context.showGameHero({url:'https://images.gog-statics.com/hero.jpg',source:'GOG',width:1920,height:1080});
+ assert.equal(ids.get('gameHoverBackdrop').classList.contains('hero-fit'),false);
+ assert.match(read('web/games.css'),/hero-fit:not\(\.poster-preview\) #gameHoverImage\{position:relative;object-fit:contain/);
 });

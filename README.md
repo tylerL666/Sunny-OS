@@ -8,13 +8,13 @@
 <p align="center">A cinematic, EVA-inspired Windows companion built for a second monitor, a controller, and everyday PC use.</p>
 
 <p align="center">
-  <a href="https://github.com/tylerL666/Sunny-OS/releases/tag/v7.4.2"><img alt="Beta 7.4.2" src="https://img.shields.io/badge/Beta-7.4.2-8edaff?style=flat-square"></a>
+  <a href="https://github.com/tylerL666/Sunny-OS/releases/tag/v7.5.0"><img alt="Beta 7.5.0" src="https://img.shields.io/badge/Beta-7.5.0-8edaff?style=flat-square"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Platform-Windows%20x64-334155?style=flat-square">
   <img alt="Release checks" src="https://img.shields.io/badge/Checks-Windows%20CI-238636?style=flat-square">
 </p>
 
 <p align="center">
-  <a href="https://github.com/tylerL666/Sunny-OS/releases/download/v7.4.2/SunnyOS-Setup.exe"><strong>Download SunnyOS Setup 7.4.2 Beta</strong></a> ·
+  <a href="https://github.com/tylerL666/Sunny-OS/releases/download/v7.5.0/SunnyOS-Setup.exe"><strong>Download SunnyOS Setup 7.5.0 Beta</strong></a> ·
   <a href="docs/GETTING_STARTED.md">Installation guide</a> ·
   <a href="docs/DEVELOPMENT.md">Development history</a> ·
   <a href="https://github.com/tylerL666/Sunny-OS/issues">Report an issue</a>
@@ -29,13 +29,13 @@ SunnyOS is a Windows desktop application, not a replacement operating system. It
 | | |
 |---|---|
 | **Recommended system** | Windows 11, 64-bit (x64). Other configurations are not guaranteed. |
-| **Download** | [SunnyOS-Setup.exe — 7.4.2 Beta](https://github.com/tylerL666/Sunny-OS/releases/download/v7.4.2/SunnyOS-Setup.exe) · [Portable ZIP](https://github.com/tylerL666/Sunny-OS/releases/download/v7.4.2/SunnyOS.zip) |
+| **Download** | [SunnyOS-Setup.exe — 7.5.0 Beta](https://github.com/tylerL666/Sunny-OS/releases/download/v7.5.0/SunnyOS-Setup.exe) · [Portable ZIP](https://github.com/tylerL666/Sunny-OS/releases/download/v7.5.0/SunnyOS.zip) |
 | **Dependencies** | Windows PowerShell 5.1, .NET Framework 4.8 / x64 compiler, Microsoft Edge WebView2 Runtime. |
 | **Disk space** | Allow at least 1 GB free for extraction, builds and update rollback. |
 | **Optional** | Second monitor, standard-mapped Xbox or PlayStation controller, OpenRGB for supported lighting devices. |
 
 1. Download **SunnyOS-Setup.exe** from the release.
-2. Open Setup, optionally choose a desktop shortcut, and select **Install SunnyOS**. Setup checks prerequisites, verifies and extracts the signed package, and builds the native application for your Windows account.
+2. Open Setup, optionally choose a desktop shortcut, and select **Install SunnyOS**. Setup checks prerequisites, offers installation of the official Microsoft-signed WebView2 Runtime if missing, verifies and extracts the signed package, and builds the native application for your Windows account. New Setup installs can be removed through Windows Installed apps.
 3. Select **Open SunnyOS** or use the new Start menu shortcut. No GitHub account or manual PowerShell commands are needed.
 4. Sign in to YouTube Music, Discord and Sunny/ChatGPT with your own accounts when needed. Explore Settings to choose a display, theme and preferences.
 
@@ -95,12 +95,12 @@ The release ZIP is already usable without connecting a publisher. Do not use the
 
 ## Development status
 
-**7.4.2 — Setup Edition**: introduces a per-user Windows installer with embedded signed release verification, dependency checks, and Start menu/optional desktop shortcuts. The Windows CI verifies the installer archive before publishing. First-run testing on additional PCs is still needed.
+**7.5.0 — Stability Edition**: adaptive controller polling, selected-game artwork priority, local service recovery, completed update scratch cleanup, dashboard startup confirmation for future update transactions, and improved Setup with optional WebView2 dependency installation and Windows uninstall registration. Automated regression tests passed; runtime installation and controller behavior still need live hardware verification.
 
 Development milestones include the original dashboard, media and artwork integrations, EVA appearance, voice and phone link, signed release automation, cinematic gaming, controller support and the 7.4 interface polish. See the [development history](docs/DEVELOPMENT.md) for details.
 
 - **Current beta source:** [publish/beta](https://github.com/tylerL666/Sunny-OS/tree/publish/beta).
-- **Exact released source:** [v7.4.2](https://github.com/tylerL666/Sunny-OS/tree/v7.4.2).
+- **Exact released source:** [v7.5.0](https://github.com/tylerL666/Sunny-OS/tree/v7.5.0).
 - **Default branch:** the original 6.8.8 source snapshot is retained here alongside this project overview; download the release for the current app.
 
 ## Privacy, limitations & credits

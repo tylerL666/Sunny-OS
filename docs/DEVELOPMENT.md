@@ -20,6 +20,7 @@ This is a milestone-level history, not an exhaustive commit-by-commit changelog.
 | 7.7.0 | Seamless Experience: workspace recovery, controller handoff, seek-aware lyrics and reduced hidden dashboard activity. |
 | 7.8.0 | Atelier: refined typography, glass and navigation; removed Phone Mirror while retaining the optional local phone remote. |
 | 8.0.0 | Aurora: softly blended EVA portrait art, single foreground on Overview, bounded artwork transitions, lighter default glass and consistent icons. |
+| 8.1.0 | Velocity: shorter startup animation, persistent telemetry graphs, paused offscreen artwork loading, 25-title bounded warm cache, deferred optional network discovery and adaptive music reconciliation. |
 
 ## How it is built
 
@@ -32,7 +33,7 @@ This is a milestone-level history, not an exhaustive commit-by-commit changelog.
 
 ## Testing status
 
-The **8.0.0** source passed **79 JavaScript tests and 25 Python tests (104 total)**. Its Windows compile and signed beta publication completed successfully. This does not guarantee every real controller, monitor, game library or third-party website flow works. Testing on additional PCs and accounts is encouraged.
+The **8.1.0** source passed **81 JavaScript tests and 25 Python tests (106 total)**. Its Windows compile and signed beta publication completed successfully. This does not guarantee every real controller, monitor, game library or third-party website flow works. Testing on additional PCs and accounts is encouraged.
 
 ## Development direction
 

@@ -58,3 +58,11 @@ body.nowStage .withScene .trackInfo{text-shadow:none}
  body.nowStage:not(.immersive) header{min-height:42px}
 }
 @media(prefers-reduced-motion:reduce){.preferenceNav button{transition:none}}
+
+/* Center the same three media controls in both modes; browser actions stay at the right. */
+#musicTabs>div:first-child{padding:3px;border-radius:15px}
+#musicTabs>div:first-child button{padding:5px 12px;font-size:13px}
+body.inLibrary #musicTabs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;justify-content:center;gap:8px}
+body.inLibrary #musicTabs>div:first-child{grid-column:2;justify-self:center;flex-wrap:nowrap}
+body.inLibrary #musicTools{grid-column:3;justify-self:end;min-width:0;justify-content:flex-end}
+@media(max-width:1250px){body.inLibrary #musicTabs{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}body.inLibrary #musicTools{grid-column:1/-1;grid-row:2;justify-self:end}}

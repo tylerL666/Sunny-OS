@@ -1,21 +1,46 @@
-/* Optional lyrics view, designed for SunnyOS rather than a copied player UI. */
-#lyricsPanel{position:relative;min-width:0;max-width:100%;border:1px solid #ffffff24;border-radius:20px;padding:16px;background:linear-gradient(145deg,#172333ed,#080e19e8);box-shadow:inset 0 1px 0 #ffffff20;display:flex;flex-direction:column;gap:10px;z-index:2;overflow:hidden}
+/* 7.2.1 — lyrics as a small, legible cinematic overlay, not a separate card. */
+#lyricsPanel{
+ position:relative;min-width:0;max-width:100%;padding:8px 12px;
+ background:transparent;border:0;border-radius:0;box-shadow:none;
+ display:flex;flex-direction:column;gap:5px;z-index:2;overflow:hidden;
+ color:#fff;text-shadow:0 1px 4px #000d,0 2px 14px #000a
+}
+/* A soft, feathered contrast wash keeps text readable over bright art. */
+#lyricsPanel::before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:radial-gradient(ellipse at 50% 50%,#060a155e 0%,#060a1529 52%,transparent 77%)
+}
 .lyricsHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.lyricsHead h3{margin:0;font-weight:600;font-size:19px}
-#lyricsClose{width:32px;height:32px;padding:0;border-radius:10px}
-#lyricsStatus{color:#adbad0;font-size:12px;margin:0}
-#lyricsLines{position:relative;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:100px;max-height:45vh;padding:15px 6px 22vh}
-.lyricLine{font-size:clamp(17px,1.65vw,27px);line-height:1.34;font-weight:600;color:#a4afc2;white-space:pre-wrap;padding:8px 0;overflow-wrap:anywhere}
-.lyricLine.active{color:#f8fbff;text-shadow:0 0 20px #bdd8ff20}
-.lyricsActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.lyricsActions label{font-size:12px;color:#d2dbea}
-.lyricsActions button{font-size:12px;padding:6px 10px}
-#lyricsSource{font-size:11px;color:#b6c2d2}
+.lyricsHead h3{margin:0;font-weight:600;font-size:12px;color:#f3f5fa}
+#lyricsClose{width:27px;height:27px;padding:0;border-radius:50%;background:#080c165c;border-color:#ffffff26;color:#fff}
+#lyricsStatus{color:#eef2fc;font-size:12px;margin:0}
+#lyricsLines{position:relative;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:80px;max-height:30vh;padding:0 6px}
+#lyricsPanel.is-timed #lyricsLines{scrollbar-width:none;mask-image:linear-gradient(transparent,#000 18%,#000 80%,transparent)}
+#lyricsPanel.is-timed #lyricsLines::-webkit-scrollbar{display:none}
+#lyricsPanel.is-timed #lyricsLines::before,#lyricsPanel.is-timed #lyricsLines::after{content:"";display:block;height:var(--lyrics-edge,80px)}
+.lyricLine{font-size:clamp(15px,1.1vw,20px);line-height:1.42;font-weight:550;color:#f4f7ff;white-space:pre-wrap;padding:7px 0;overflow-wrap:anywhere;text-shadow:0 1px 3px #000,0 2px 10px #000c}
+#lyricsPanel.is-timed .lyricLine{opacity:.20;transition:opacity .35s ease}
+#lyricsPanel.is-timed .lyricLine.near{opacity:.62}
+#lyricsPanel.is-timed .lyricLine.active{opacity:1;color:#fff;font-weight:650;text-shadow:0 1px 3px #000,0 2px 12px #000,0 0 12px #9ac6ff45}
+.lyricsActions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.lyricsActions label{font-size:11px;color:#eef2fa}
+.lyricsActions button{font-size:11px;padding:5px 8px}
+#lyricsSource{font-size:10px;color:#e1e6f0;display:block}
+#lyricsOptions{font-size:11px;color:#f1f4fa}
+#lyricsOptions summary{cursor:pointer;width:max-content;padding:4px 0}
+#lyricsOptions[open]{background:#080d18a0;padding:8px 10px;border-radius:9px}
+#lyricsPanel.has-lyrics #lyricsStatus{display:none}
+#Media.resting #lyricsPanel.has-lyrics:not(:hover):not(:focus-within) :is(.lyricsHead,#lyricsOptions:not([open])){opacity:0;pointer-events:none}
+.lyricsHead,#lyricsOptions{transition:opacity .25s}
 #musicTabs #lyricsToggle[aria-pressed=true]{background:color-mix(in srgb,var(--ice) 24%,var(--base));color:#f7f9ff}
 @media(min-width:1161px){
- #cinematic.lyrics-open #lyricsPanel{position:absolute;right:clamp(16px,3vw,48px);top:clamp(12px,3vh,36px);bottom:clamp(12px,3vh,36px);width:33%;max-width:560px}
+ #cinematic.lyrics-open #lyricsPanel{position:absolute;right:clamp(22px,4vw,76px);top:50%;transform:translateY(-50%);width:25%;max-width:420px;height:54%;max-height:560px}
  #cinematic.lyrics-open #lyricsLines{flex:1;max-height:none;min-height:0}
- body.nowStage #cinematic.lyrics-open .deck{grid-template-columns:minmax(0,27%) minmax(0,32%);gap:3%}
- body.nowStage #cinematic.lyrics-open .stageFoot{width:64%}
+ body.nowStage #cinematic.lyrics-open .deck{box-sizing:border-box;padding-inline:clamp(22px,3.5vw,60px);grid-template-columns:minmax(0,28%) minmax(0,34%);gap:3.5%}
+ body.nowStage #cinematic.lyrics-open .stageFoot{width:66%;padding-inline:clamp(22px,3.5vw,60px);box-sizing:border-box}
 }
-@media(max-width:1160px){#lyricsPanel{margin:12px 0}#lyricsLines{max-height:32vh}}
+@media(max-width:1160px){
+ #lyricsPanel{margin:8px auto;width:min(90%,430px)}
+ #lyricsLines{height:clamp(120px,32vh,280px);max-height:32vh}
+}
+@media(prefers-reduced-motion:reduce){.lyricLine,.lyricsHead,#lyricsOptions{transition:none!important}}

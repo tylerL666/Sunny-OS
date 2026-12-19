@@ -27,3 +27,14 @@ test('cloud originals have deterministic archive exclusions and offline previews
  assert.match(cloud,/cache:'no-store'/);assert.match(cloud,/crypto\.subtle\.digest/);
  assert.match(read('web/index.html'),/connect-src https:\/\/lrclib\.net https:\/\/raw\.githubusercontent\.com/);
 });
+
+test('cinematic lyric overlay is smaller, transparent, and preserves accessible settings',()=>{
+ const css=read('web/lyrics.css'),js=read('web/lyrics.js'),html=read('web/index.html');
+ assert.match(css,/#lyricsPanel\{[\s\S]*?background:transparent;border:0/);
+ assert.match(css,/width:25%;max-width:420px;height:54%/);
+ assert.match(css,/\.lyricLine\.active\{opacity:1/);
+ assert.match(html,/<details id="lyricsOptions">/);
+ assert.match(js,/button\.hidden=media\.hidden/);
+ assert.match(js,/enabled=true;\$\('cinema'\)\.click\(\)/);
+ assert.match(read('web/refinement.css'),/body\.inLibrary #musicTabs>div:first-child\{grid-column:2;justify-self:center/);
+});

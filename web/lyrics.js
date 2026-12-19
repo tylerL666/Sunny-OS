@@ -3,7 +3,8 @@
  const P=SunnyLyricsPolicy,button=$('lyricsToggle'),panel=$('lyricsPanel'),media=$('Media'),cinema=$('cinematic'),list=$('lyricsLines'),status=$('lyricsStatus'),source=$('lyricsSource'),online=$('onlineLyrics');
  const info='Online lookup sends current song details to LRCLIB. Use only lyrics you have permission to use.';
  const memory=new Map(),imports=new Map();
- let enabled=false,timer,trackKey=null,generation=0,active=-2,lines=[],timed=false,request=null,blockedUntil=0;
+ let enabled=false,timer,trackKey=null,generation=0,active=-2,lines=[],timed=false,request=null,blockedUntil=0,importKey='';
+ const options=$('lyricsOptions');
  online.checked=read('onlineLyrics',false);
  const visible=()=>enabled&&!media.hidden&&!cinema.hidden&&!document.hidden;
  const message=text=>{if(status.textContent!==text)status.textContent=text};
@@ -13,9 +14,14 @@
    const fragment=document.createDocumentFragment();
    for(const line of lines){const el=document.createElement('div');el.className='lyricLine';el.textContent=line.text||'·';fragment.append(el)}
    list.append(fragment);list.scrollTop=0;
+   panel.classList.toggle('has-lyrics',lines.length>0);panel.classList.toggle('is-timed',timed);
+   if(lines.length)options.open=false;else if(!online.checked)options.open=true;
+   updateEdge();
    message(item?.message||(!lines.length?'No lyrics available':timed?'Synced lyrics':'Plain lyrics · no timing available'));
    source.textContent=item?.source||info;
  }
+ function updateEdge(){const edge=Math.max(0,Math.floor(list.clientHeight*.5-14));list.style.setProperty('--lyrics-edge',edge+'px')}
+ const resize=new ResizeObserver(()=>{updateEdge();if(timed&&lines.length)active=-2});resize.observe(list);
  function update(){
    if(!visible())return;
    const current=P.identity(track);
@@ -24,10 +30,11 @@
      const position=Math.min(track.length||Infinity,Math.max(0,(track.position||0)+(track.playing?(performance.now()-stamp)/1000*(track.rate||1):0)));
      const i=P.currentLine(lines,position);
      if(i!==active){
-       if(active>=0){list.children[active]?.classList.remove('active');list.children[active]?.removeAttribute('aria-current')}
+       for(const el of list.querySelectorAll('.active,.near')){el.classList.remove('active','near');el.removeAttribute('aria-current')}
        active=i;
+       for(const idx of [i-2,i-1,i+1,i+2])if(idx>=0&&idx<lines.length)list.children[idx].classList.add('near');
        if(i>=0){const el=list.children[i];el.classList.add('active');el.setAttribute('aria-current','true');
-         const top=el.offsetTop-list.clientHeight*.42+el.offsetHeight/2;
+         const top=el.offsetTop-list.clientHeight*.5+el.offsetHeight/2;
          list.scrollTo({top:Math.max(0,top),behavior:document.body.classList.contains('quiet')?'instant':'smooth'});
        }else list.scrollTo({top:0,behavior:'instant'});
      }
@@ -84,19 +91,20 @@
  function refresh(){trackKey=null;if(visible())schedule()}
  function sync(){
    const now=!media.hidden&&!cinema.hidden;
-   button.hidden=!now;panel.hidden=!now||!enabled;button.setAttribute('aria-pressed',String(now&&enabled));
+   button.hidden=media.hidden;panel.hidden=!now||!enabled;button.setAttribute('aria-pressed',String(now&&enabled));
    cinema.classList.toggle('lyrics-open',now&&enabled);
    if(visible())refresh();else{stop();trackKey=null}
  }
- button.onclick=()=>{enabled=!enabled;sync()};
+ button.onclick=()=>{if(!media.hidden&&cinema.hidden){enabled=true;$('cinema').click()}else enabled=!enabled;sync()};
  addEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&e.code==='KeyL'&&!media.hidden&&!cinema.hidden&&!e.target.closest?.('input,textarea,select,[contenteditable]')){e.preventDefault();button.click()}});
  $('lyricsClose').onclick=()=>{enabled=false;sync()};
  online.onchange=()=>{save('onlineLyrics',online.checked);if(!online.checked)memory.clear();stop();refresh()};
  $('lyricsRetry').onclick=()=>{if(trackKey)memory.delete(trackKey);stop();refresh()};
- $('lyricsImport').onclick=()=>{if(!P.identity(track))return message('Play a track before importing lyrics.');$('lyricsFile').click()};
+ $('lyricsImport').onclick=()=>{importKey=P.identity(track);if(!importKey)return message('Play a track before importing lyrics.');$('lyricsFile').click()};
  $('lyricsFile').onchange=async()=>{
-   const input=$('lyricsFile'),file=input.files[0],key=P.identity(track);input.value='';
+   const input=$('lyricsFile'),file=input.files[0],key=importKey;input.value='';importKey='';
    if(!file||!key)return;
+   if(key!==P.identity(track))return message('The song changed. Import lyrics again for the current track.');
    if(file.size>200000)return message('LRC file must be under 200 KB.');
    try{const parsed=P.parseLrc(await file.text());if(!parsed.length)throw Error('No valid timestamps in this LRC file.');
      const item={lines:parsed,timed:true,source:'Imported LRC · temporary memory only'};

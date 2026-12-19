@@ -8,13 +8,13 @@
 <p align="center">A cinematic, EVA-inspired Windows companion built for a second monitor, a controller, and everyday PC use.</p>
 
 <p align="center">
-  <a href="https://github.com/tylerL666/Sunny-OS/releases/tag/v7.5.0"><img alt="Beta 7.5.0" src="https://img.shields.io/badge/Beta-7.5.0-8edaff?style=flat-square"></a>
+  <a href="https://github.com/tylerL666/Sunny-OS/releases/tag/v7.5.1"><img alt="Beta 7.5.1" src="https://img.shields.io/badge/Beta-7.5.1-8edaff?style=flat-square"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Platform-Windows%20x64-334155?style=flat-square">
   <img alt="Release checks" src="https://img.shields.io/badge/Checks-Windows%20CI-238636?style=flat-square">
 </p>
 
 <p align="center">
-  <a href="https://github.com/tylerL666/Sunny-OS/releases/download/v7.5.0/SunnyOS-Setup.exe"><strong>Download SunnyOS Setup 7.5.0 Beta</strong></a> ·
+  <a href="https://github.com/tylerL666/Sunny-OS/releases/download/v7.5.1/SunnyOS-Setup.exe"><strong>Download SunnyOS Setup 7.5.1 Beta</strong></a> ·
   <a href="docs/GETTING_STARTED.md">Installation guide</a> ·
   <a href="docs/DEVELOPMENT.md">Development history</a> ·
   <a href="https://github.com/tylerL666/Sunny-OS/issues">Report an issue</a>
@@ -29,7 +29,7 @@ SunnyOS is a Windows desktop application, not a replacement operating system. It
 | | |
 |---|---|
 | **Recommended system** | Windows 11, 64-bit (x64). Other configurations are not guaranteed. |
-| **Download** | [SunnyOS-Setup.exe — 7.5.0 Beta](https://github.com/tylerL666/Sunny-OS/releases/download/v7.5.0/SunnyOS-Setup.exe) · [Portable ZIP](https://github.com/tylerL666/Sunny-OS/releases/download/v7.5.0/SunnyOS.zip) |
+| **Download** | [SunnyOS-Setup.exe — 7.5.1 Beta](https://github.com/tylerL666/Sunny-OS/releases/download/v7.5.1/SunnyOS-Setup.exe) · [Portable ZIP](https://github.com/tylerL666/Sunny-OS/releases/download/v7.5.1/SunnyOS.zip) |
 | **Dependencies** | Windows PowerShell 5.1, .NET Framework 4.8 / x64 compiler, Microsoft Edge WebView2 Runtime. |
 | **Disk space** | Allow at least 1 GB free for extraction, builds and update rollback. |
 | **Optional** | Second monitor, standard-mapped Xbox or PlayStation controller, OpenRGB for supported lighting devices. |
@@ -95,12 +95,12 @@ The release ZIP is already usable without connecting a publisher. Do not use the
 
 ## Development status
 
-**7.5.0 — Stability Edition**: adaptive controller polling, selected-game artwork priority, local service recovery, completed update scratch cleanup, dashboard startup confirmation for future update transactions, and improved Setup with optional WebView2 dependency installation and Windows uninstall registration. Automated regression tests passed; runtime installation and controller behavior still need live hardware verification.
+**7.5.1 — System Health Edition**: adds an on-demand local diagnostics panel under Settings → Updates, with memory and storage estimates, required-file checks, publisher and rollback status, and a privacy-conscious copyable report. The previous Stability Edition introduced adaptive controller polling, selected-game artwork priority, local service recovery, completed update scratch cleanup, dashboard startup confirmation for future update transactions, and improved Setup with optional WebView2 dependency installation and Windows uninstall registration. Automated regression tests passed; runtime installation and controller behavior still need live hardware verification.
 
 Development milestones include the original dashboard, media and artwork integrations, EVA appearance, voice and phone link, signed release automation, cinematic gaming, controller support and the 7.4 interface polish. See the [development history](docs/DEVELOPMENT.md) for details.
 
 - **Current beta source:** [publish/beta](https://github.com/tylerL666/Sunny-OS/tree/publish/beta).
-- **Exact released source:** [v7.5.0](https://github.com/tylerL666/Sunny-OS/tree/v7.5.0).
+- **Exact released source:** [v7.5.1](https://github.com/tylerL666/Sunny-OS/tree/v7.5.1).
 - **Default branch:** the original 6.8.8 source snapshot is retained here alongside this project overview; download the release for the current app.
 
 ## Privacy, limitations & credits

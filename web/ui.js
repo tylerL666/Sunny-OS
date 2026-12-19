@@ -543,12 +543,29 @@ $('Games').addEventListener('contextmenu',e=>{if(gameLayout==='cinema'&&!$('game
 $('Games').addEventListener('keydown',e=>{if(gameLayout==='cinema'&&e.key==='Escape'){toggleGameControls(false);if($('gameSearchDock').classList.contains('search-open')){setGameSearch(false);if($('search').value){$('search').value='';filterGameCards()}}}})
 let shelfPointer=null
 function syncShelfScene(){
+ if(window.SunnyController?.active())return
  if(gameLayout!=='cinema'||$('Games').hidden||!$('gameHoverArt').checked||$('Games').classList.contains('library-menu-open'))return
  const shelf=$('gameList'),r=shelf.getBoundingClientRect?.();if(!r)return
  let job=null
  if(shelfPointer&&shelfPointer.x>=r.left&&shelfPointer.x<=r.right&&shelfPointer.y>=r.top&&shelfPointer.y<=r.bottom){job=document.elementFromPoint?.(shelfPointer.x,shelfPointer.y)?.closest('.gameCard')?.coverJob}
  if(!job){const center=(r.left+r.right)/2;job=[...gameCards.values()].filter(j=>!j.card.hidden&&j.card.getBoundingClientRect).map(j=>({job:j,r:j.card.getBoundingClientRect()})).filter(x=>x.r.right>r.left&&x.r.left<r.right).sort((a,b)=>Math.abs((a.r.left+a.r.right)/2-center)-Math.abs((b.r.left+b.r.right)/2-center))[0]?.job}
  if(job)queueGameHover(job)
+}
+window.sunnyControllerGame=action=>{
+ if($('Games').hidden||gameLayout!=='cinema')return false
+ const page=$('Games'),menu=page.classList.contains('library-menu-open'),search=$('gameSearchDock').classList.contains('search-open')
+ if(action==='back'&&(menu||search)){toggleGameControls(false);if(search){setGameSearch(false);if($('search').value){$('search').value='';filterGameCards()}}selectedJob?.select.focus?.();return true}
+ if(menu||search&&document.activeElement===$('search'))return false
+ if(action==='search'){setGameSearch(true,true);return true}
+ const jobs=[...$('gameList').children].filter(card=>!card.hidden&&card.coverJob).map(card=>card.coverJob)
+ if(!jobs.length)return false
+ let job=hoverWanted&&jobs.includes(hoverWanted)?hoverWanted:selectedJob&&jobs.includes(selectedJob)?selectedJob:jobs[0]
+ if(action==='left'||action==='right'){const i=jobs.indexOf(job);job=jobs[Math.max(0,Math.min(jobs.length-1,i+(action==='left'?-1:1)))]}
+ if(!['focus','left','right','confirm','context'].includes(action))return false
+ selectGame(job.g,action==='confirm'||action==='context');job.select.focus?.()
+ if(action==='confirm')launchGame(job.g,true)
+ if(action==='context'){toggleGameControls(true);$('gameMenuClose').focus?.()}
+ return true
 }
 function handleGameWheel(e){
  const page=$('Games'),shelf=$('gameList')

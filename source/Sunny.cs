@@ -341,6 +341,29 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
             case "close":CloseSite("Music");break;
         }
     }
+    // Embedded pages only receive a fixed navigation message channel. Never attach the
+    // dashboard's privileged Receive handler to a third-party WebView.
+    void ControllerSiteNavigation(string key,WebView2 web,CoreWebView2WebMessageReceivedEventArgs e){
+        try{
+            Panel pane;
+            if(closed||!ContainsFocus||!web.ContainsFocus||!panes.TryGetValue(key,out pane)||!pane.Visible||web.CoreWebView2==null)return;
+            Uri source,current;
+            if(!Uri.TryCreate(e.Source,UriKind.Absolute,out source)||!Uri.TryCreate(web.CoreWebView2.Source,UriKind.Absolute,out current)||source.Scheme!="https"||source.AbsoluteUri!=current.AbsoluteUri)return;
+            string raw=e.WebMessageAsJson;
+            if(raw.Length>200)return;
+            var message=json.Deserialize<Dictionary<string,object>>(raw);
+            if(message.Count!=2||!message.ContainsKey("type")||!message.ContainsKey("action")||message["type"] as string!="sunny-controller-navigation")return;
+            string action=message["action"] as string;
+            if(action!="home"&&action!="tabPrev"&&action!="tabNext")return;
+            string[] tabs={"Overview","Performance","Storage","Frost","Media","Games","Comms","Reminders","Settings","Chat","Nexus"};
+            string active=key=="Music"?"Media":key=="Discord"?"Comms":key=="Wallpaper"?"Frost":key;
+            int index=Math.Max(0,Array.IndexOf(tabs,active));
+            string target=action=="home"?"Overview":tabs[(index+(action=="tabPrev"?-1:1)+tabs.Length)%tabs.Length];
+            if(target=="Chat"||target=="Nexus"){OpenSite(target);return;}
+            Dashboard();
+            view.CoreWebView2.ExecuteScriptAsync("show("+json.Serialize(target)+")");
+        }catch{}
+    }
     async void OpenSite(string key){
         if(key!="Music")DetachMirror();
         string url=key=="Wallpaper"?"https://www.evangelion.jp/news/web_screen/":key=="Discord"?"https://discord.com/app":key=="Music"?musicHome:key=="Nexus"?"https://www.google.com/":chatHome,title=key=="Wallpaper"?"EVA ART":key=="Discord"?"COMMS / Discord":key=="Music"?"RESONANCE":key=="Nexus"?"NEXUS":"SUNNY";
@@ -386,7 +409,13 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
             if(pane.IsDisposed)return;
             var core=web.CoreWebView2;
             core.Settings.AreHostObjectsAllowed=false;
-            core.Settings.IsWebMessageEnabled=false;
+            // The only accepted embedded message is fixed, non-privileged tab navigation.
+            core.Settings.IsWebMessageEnabled=true;
+            core.WebMessageReceived+=(o,e)=>ControllerSiteNavigation(key,web,e);
+            try{
+                string controllerFile=Path.Combine(folder,"web","controller.js");
+                if(File.Exists(controllerFile))await core.AddScriptToExecuteOnDocumentCreatedAsync("window.__sunnyControllerEmbedded=true;\n"+File.ReadAllText(controllerFile));
+            }catch{}
             core.Settings.IsStatusBarEnabled=false;
             core.Settings.IsPasswordAutosaveEnabled=false;
             core.Settings.IsGeneralAutofillEnabled=false;

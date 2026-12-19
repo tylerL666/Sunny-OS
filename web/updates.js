@@ -2,7 +2,7 @@
 (()=>{
  const u=s=>$('up'+s),status=s=>u('Status').textContent=s;
  let feed='',busy=false,release=null;
- u('Channel').value=read('updateChannel','stable');
+ u('Channel').value=read('updateChannel','beta');
  u('Auto').checked=read('updateStartup',true);
  function reset(){
    release=null;

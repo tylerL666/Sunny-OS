@@ -244,8 +244,17 @@ try {
     $notesPath = Join-Path $work 'notes.txt'
     [IO.File]::WriteAllText($notesPath,$Notes,(New-Object Text.UTF8Encoding($false)))
     $existing = Get-SunnyRelease $tag
+    $setup = Join-Path $work 'SunnyOS-Setup.exe'
+    $trusted = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'installer\trusted-publisher.json') -Raw | ConvertFrom-Json
+    if ($publisher.repo -cne $trusted.repo -or $publisher.public -cne $trusted.public) {
+        throw 'Release signing key differs from the trusted public publisher.'
+    }
+    $setupAlreadyUploaded = $existing -and @($existing.assets | Where-Object { $_.name -ceq 'SunnyOS-Setup.exe' -and $_.state -eq 'uploaded' }).Count -eq 1
+    if (!$setupAlreadyUploaded) {
+        & (Join-Path $PSScriptRoot 'installer\Build-Setup.ps1') -Zip $zip -Manifest $manifestPath -Signature $signaturePath -Publisher (Join-Path $share 'publisher.json') -Output $setup
+    }
     if (!$existing) {
-        $a = @('release','create',$tag,$zip,'--repo',$Repo,'--target',$commit,'--title',"Sunny-OS $versionText",'--notes-file',$notesPath)
+        $a = @('release','create',$tag,$zip,$setup,'--repo',$Repo,'--target',$commit,'--title',"Sunny-OS $versionText",'--notes-file',$notesPath)
         if ($Channel -eq 'beta') { $a += @('--prerelease','--latest=false') } else { $a += '--latest' }
         Invoke-SunnyGh $a | Out-Host
         $existing = Get-SunnyRelease $tag
@@ -254,6 +263,13 @@ try {
     $tagCommit = (Invoke-SunnyGh @('api',"repos/$Repo/commits/$tag") | Out-String | ConvertFrom-Json)
     if ($tagCommit.sha -cne $commit) { throw "$tag does not match the packaged Git commit." }
     Assert-SunnyAsset $existing 'SunnyOS.zip' $zip
+    if (!$setupAlreadyUploaded) {
+        if (!@($existing.assets | Where-Object { $_.name -ceq 'SunnyOS-Setup.exe' }).Count) {
+            Invoke-SunnyGh @('release','upload',$tag,$setup,'--repo',$Repo) | Out-Host
+            $existing = Get-SunnyRelease $tag
+        }
+        Assert-SunnyAsset $existing 'SunnyOS-Setup.exe' $setup
+    }
     if ($sameFeed) { Write-Host "The $Channel channel already advertises $tag."; return }
 
     # A version ZIP is verified before the channel is changed. GitHub replaces

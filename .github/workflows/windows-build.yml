@@ -80,6 +80,7 @@ jobs:
             Copy-Item -LiteralPath (Join-Path $share 'beta.sig') -Destination (Join-Path $verify 'release.sig')
             & powershell.exe -NoProfile -ExecutionPolicy Bypass -File '.\app\verify.ps1' -Folder $verify
             if ($LASTEXITCODE -ne 0) { throw 'Test manifest signature failed verification.' }
+            & '.\installer\Build-Setup.ps1' -Zip $zip[0].FullName -Manifest (Join-Path $share 'beta.json') -Signature (Join-Path $share 'beta.sig') -Publisher (Join-Path $share 'publisher.json') -Output (Join-Path $testRoot 'SunnyOS-Setup.exe')
           } finally {
             $env:LOCALAPPDATA = $original
           }

@@ -213,7 +213,7 @@ function safeGameArt(item){
  if(!item||typeof item.url!=='string'||item.url.length>2048)return false
  try{const url=new URL(item.url);return url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&gameArtHosts.has(url.hostname)}catch{return false}
 }
-function safeHeroArt(item){return safeGameArt(item)||item?.source==='Steam (local)'&&typeof item.url==='string'&&item.url.length<=6700000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(item.url)}
+function safeHeroArt(item){if(!item||/screenshot|gameplay/i.test(String(item.source||'')+' '+String(item.url||'').slice(0,2048))||/\/ss_[a-f0-9_]+[.]/i.test(String(item.url||'')))return false;return safeGameArt(item)||item.source==='Steam (local)'&&typeof item.url==='string'&&item.url.length<=6700000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(item.url)}
 function steamArtwork(id,file,cdn='shared.fastly'){
  return {url:'https://'+cdn+'.steamstatic.com/'+(cdn==='shared'?'store_item_assets/steam/apps/':'steam/apps/')+id+'/'+file,source:'Steam',page:'https://store.steampowered.com/app/'+id+'/'}
 }
@@ -235,7 +235,7 @@ async function paintGame(job){
  let wide=null
  function display(item){
   card.classList.add('loaded');img.classList.toggle('wide',img.naturalWidth>img.naturalHeight)
-  const nonSquare=Math.abs(img.naturalWidth/img.naturalHeight-1)>.06;card.classList.toggle('non-square',nonSquare);if(job.fill){if(nonSquare)job.fill.src=img.src;else job.fill.removeAttribute('src')}
+  img.style.setProperty('--tile-ratio',String(img.naturalWidth/img.naturalHeight))
   job.artSource=item;job.select.title=gameLayout==='grid'&&item.source?'Artwork: '+item.source:''
   setFeatureArt(job);scheduleWarmHeroes()
   if(hoverWanted===job&&!$('gameHoverBackdrop').classList.contains('visible'))previewLoadedCover(job)
@@ -349,18 +349,6 @@ function warmGameHero(job){
    if(heroScore(candidate)>=heroScore(job.heroArt)){job.heroArt=candidate;rememberWarm(job,img);if(hoverWanted===job&&!$('Games').hidden)showGameHero(candidate)}
    if(fullHDHero(candidate))break
   }
-  if(stillNear(job)&&!job.heroLoading&&!fullHDHero(job.heroArt)&&/^\d{1,10}$/.test(job.g.steamId)&&job.g.id){
-   try{
-    const shots=await api('artfallback',{title:job.g.title,kind:'screenshots',steamId:job.g.steamId})
-    for(const item of (shots.heroes||[]).slice(0,2)){
-     if(!stillNear(job)||job.heroLoading)break
-     const img=await decodeHero(item,2800);if(!img||!stillNear(job))continue
-     const candidate={...item,width:img.naturalWidth,height:img.naturalHeight}
-     if(heroScore(candidate)>heroScore(job.heroArt)){job.heroArt=candidate;rememberWarm(job,img);if(hoverWanted===job)showGameHero(candidate)}
-     if(fullHDHero(candidate))break
-    }
-   }catch{}
-  }
  })().catch(()=>{}).finally(()=>{job.warmTask=null;warmActive--;pumpWarmHeroes()})
 }
 function pumpWarmHeroes(){
@@ -420,7 +408,6 @@ async function runGameHover(){
  if($('onlineArt').checked&&safeHeroArt(hoverWanted.heroArt)){showGameHero(hoverWanted.heroArt);if(fullHDHero(hoverWanted.heroArt)||hoverWanted.heroComplete)return}
  const job=hoverWanted,token=hoverToken,g=job.g
  hoverBusy++;job.heroLoading=true
- let matchedSteamId=/^\d{1,10}$/.test(g.steamId)?g.steamId:null
  let bestHeroScore=safeHeroArt(job.heroArt)?Math.min(job.heroArt.width/1920,job.heroArt.height/1080)||0:0
  const valid=()=>token===hoverToken&&hoverWanted===job&&job.card.isConnected&&!$('Games').hidden&&$('onlineArt').checked&&($('gameHoverArt').checked||gameLayout==='cinema'&&selectedJob===job)
  async function hero(item){
@@ -447,11 +434,8 @@ async function runGameHover(){
     const {items}=await api('artsearch',{query:g.title})
     const norm=t=>String(t||'').normalize('NFKD').replace(/[®™]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
     const ids=[...new Set((Array.isArray(items)?items:[]).filter(x=>norm(x.title)===norm(g.title)&&/^\d{1,10}$/.test(x.steamId)).map(x=>x.steamId))]
-    if(ids.length===1){matchedSteamId=ids[0];for(const file of ['library_hero_2x.jpg','library_hero.jpg'])for(const cdn of ['shared','shared.fastly'])if(await hero(steamArtwork(ids[0],file,cdn)))return}
+    if(ids.length===1){for(const file of ['library_hero_2x.jpg','library_hero.jpg'])for(const cdn of ['shared','shared.fastly'])if(await hero(steamArtwork(ids[0],file,cdn)))return}
    }catch{}
-  }
-  if(valid()&&matchedSteamId){
-   try{const screenshots=await api('artfallback',{title:g.title,kind:'screenshots',steamId:matchedSteamId});for(const item of screenshots.heroes||[])if(await hero(item))return}catch{}
   }
   if(valid()){
    const concepts=await lookupGameArt(g.title,'concept')
@@ -527,9 +511,9 @@ function renderGames(){
  $('gameFeatureImage').removeAttribute('src');selectedJob=null
  w.replaceChildren();gameCards.clear();artURLs.forEach(url=>URL.revokeObjectURL(url));artURLs=[]
  for(const g of gamePolicy.filter([...added,...library])){
-  const key=gamePolicy.key(g),card=make('div','gameCard'),cover=make('div','poster'),img=make('img'),fill=make('img','tileFill'),select=make('button','posterSelect')
+  const key=gamePolicy.key(g),card=make('div','gameCard'),cover=make('div','poster'),img=make('img'),select=make('button','posterSelect')
   const name=make('strong','',g.title),play=make('button','launch',''),label=make('small','gameLauncher',gameLabel(g)),title=make('div','gameTitle')
-  fill.alt='';fill.setAttribute('aria-hidden','true');fill.referrerPolicy='no-referrer';img.alt='';img.referrerPolicy='no-referrer';img.decoding='async'
+  img.alt='';img.referrerPolicy='no-referrer';img.decoding='async'
   select.type=play.type='button';select.setAttribute('aria-label','Select '+g.title+'; Enter or double-click to play; right-click for options');select.setAttribute('aria-pressed','false')
   select.onclick=()=>{toggleGameControls(false);selectGame(g)}
   select.addEventListener('dblclick',e=>{if(gameLayout==='cinema'){e.preventDefault();selectGame(g);launchGame(g,true)}})
@@ -538,9 +522,9 @@ function renderGames(){
   play.title='Play '+g.title;play.setAttribute('aria-label',play.title);play.textContent='▶';play.onclick=()=>{selectGame(g);launchGame(g)}
   name.title=g.title
   cover.style.setProperty('--tone',185+[...g.title].reduce((n,c)=>n+c.charCodeAt(0),0)%105)
-  cover.append(make('span','initial',g.title.slice(0,2).toUpperCase()),fill,img,select)
+  cover.append(make('span','initial',g.title.slice(0,2).toUpperCase()),img,select)
   title.append(name,label);const foot=make('div','gameFoot');foot.append(title,play);card.append(cover,foot);w.append(card)
-  const job={card,g,key,img,fill,select,resettable:false,status:'idle'};card.coverJob=job;gameCards.set(key,job);shelfObserver.observe(card)
+  const job={card,g,key,img,select,resettable:false,status:'idle'};card.coverJob=job;gameCards.set(key,job);shelfObserver.observe(card)
   card.addEventListener('pointerenter',()=>queueGameHover(job));card.addEventListener('pointerleave',()=>{if(gameLayout!=='cinema'&&hoverWanted===job)restoreGameScene()})
   card.addEventListener('focusin',()=>queueGameHover(job));card.addEventListener('focusout',e=>{if(gameLayout!=='cinema'&&!card.contains(e.relatedTarget)&&hoverWanted===job)restoreGameScene()})
  }
@@ -697,7 +681,7 @@ function findCover(key,g){
   $('gameCoverStatus').textContent=items.length?'Pick a cover · Results: '+sources:'No matching artwork from supported catalogs. Try the exact title or a local picture.'
   for(const item of items){
    const b=make('button'),img=make('img')
-   fill.alt='';fill.setAttribute('aria-hidden','true');fill.referrerPolicy='no-referrer';img.alt='';img.referrerPolicy='no-referrer';img.src=item.url
+   img.alt='';img.referrerPolicy='no-referrer';img.src=item.url
    img.onerror=()=>{if(item.steamId&&!img.src.endsWith('header.jpg'))img.src=img.src.replace('library_600x900.jpg','header.jpg');else{b.remove();if(!$('matches').childElementCount)$('gameCoverStatus').textContent='No artwork available. Try a local picture.'}}
    b.append(img,make('span','',item.title+' · '+item.source))
    b.onclick=()=>{

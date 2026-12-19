@@ -89,7 +89,6 @@ def action(key,data):
         return dict(art=covers.local(root,uri.split('/')[-1],hero=data.get('kind')=='hero'))
     if key=='artsearch':return dict(items=covers.search(data.get('query','')))
     if key=='artfallback':
-        if data.get('kind')=='screenshots':return gameart.steam_screens(data.get('steamId',''),data.get('title',''))
         return gameart.concept_art(data.get('title','')) if data.get('kind')=='concept' else gameart.lookup(data.get('title',''))
     if key=='stats':return telemetry()
     if key=='games':return dict(games=games())

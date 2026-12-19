@@ -152,25 +152,3 @@ def concept_art(title,requester=request):
         return dict(heroes=heroes[:3])
     except (OSError,ValueError,TypeError,KeyError,AttributeError):
         return dict(heroes=[])
-
-STEAM_DETAILS='https://store.steampowered.com/api/appdetails'
-def steam_screens(appid,title,requester=request):
-    appid=str(appid)
-    if not re.fullmatch(r'[0-9]{1,10}',appid):return dict(heroes=[])
-    try:
-        response=requester(STEAM_DETAILS,dict(appids=appid,l='english',cc='US'))
-        entry=response.get(appid,{})
-        data=entry.get('data',{})
-        if not entry.get('success') or str(data.get('steam_appid'))!=appid or data.get('type')!='game':return dict(heroes=[])
-        # Do not automatically surface store screenshots for games flagged for sexual content.
-        if any(str(i) in ('1','3') for i in data.get('content_descriptors',{}).get('ids',[])):return dict(heroes=[])
-        heroes=[]
-        for screenshot in data.get('screenshots',[])[:6]:
-            url=screenshot.get('path_full','')
-            if not allowed(url):continue
-            if not re.search(r'/apps/'+appid+r'/',urlsplit(url).path):continue
-            item=record(title,url,'Steam · game screenshot','https://store.steampowered.com/app/'+appid+'/')
-            if item:heroes.append(item)
-            if len(heroes)>=3:break
-        return dict(heroes=heroes)
-    except (OSError,ValueError,TypeError,KeyError,AttributeError):return dict(heroes=[])

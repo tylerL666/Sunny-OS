@@ -212,7 +212,7 @@ test('cinema fills square tiles without letterboxing and never stretches a blurr
  const card=element();card.classList.add('loaded');
  context.queueGameHover({card,g:{title:'Example'},img:{src:'blob:small',naturalWidth:400}});
  assert.equal(ids.get('gameHoverBackdrop').classList.contains('visible'),false);
- assert.match(read('web/games.css'),/data-layout="cinema"[^{}]*img:not\(\.tileFill\)\{object-fit:contain/);
+ assert.match(read('web/games.css'),/data-layout="cinema"[^{}]*img\{object-fit:contain/);
  assert.match(read('web/games.css'),/scroll-snap-type:none;scrollbar-width:none/);
 });
 
@@ -288,4 +288,18 @@ test('local Steam hero is used before online fallbacks and 25 title prefetch has
  assert.equal(context.calls.length,1);
  assert.equal(vm.runInContext('MAX_WARM_HEROES',context),25);
  assert.match(read('web/ui.js'),/nearby.slice\(0,25\)/);
+});
+
+test('cinema removes gameplay screenshot fallbacks and uses a transparent lower shelf',()=>{
+ const ui=read('web/ui.js'),css=read('web/games.css');
+ assert.doesNotMatch(ui,/kind:'screenshots'/);
+ assert.doesNotMatch(read('app/sunny.py'),/steam_screens/);
+ assert.match(css,/padding-bottom:clamp\(46px,5.8vh,66px\)/);
+ assert.match(css,/border:1px solid transparent;border-radius:0;background:transparent;/);
+ assert.match(css,/backdrop-filter:none;box-shadow:none;/);
+ assert.doesNotMatch(ui,/tileFill/);
+ const {boot}=require('./startup-smoke.cjs');
+ const {context}=boot(ui,read('web/index.html'),P,false,true);
+ assert.equal(context.safeHeroArt({url:'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/123/ss_aabb.jpg',source:'Steam'}),false);
+ assert.equal(context.safeHeroArt({url:'https://images.gog-statics.com/hero.jpg',source:'GOG'}),true);
 });

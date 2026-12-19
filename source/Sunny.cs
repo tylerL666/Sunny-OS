@@ -518,8 +518,8 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
                 string entry=(string)d["id"];
                 if(games.ContainsKey(entry)){
                     var path=games[entry];
-                    if(MessageBox.Show(this,"Launch this game?\n"+path,"Sunny OS",MessageBoxButtons.YesNo)==DialogResult.Yes)
-                        Process.Start(new ProcessStartInfo(path){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(path)});
+                    if(MessageBox.Show(this,"Launch this game?\n"+path,"Sunny OS",MessageBoxButtons.YesNo)!=DialogResult.Yes){Send(id,new{ok=false,cancelled=true});return;}
+                    Process.Start(new ProcessStartInfo(path){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(path)});
                     Send(id,new{ok=true});return;
                 }
                 break;

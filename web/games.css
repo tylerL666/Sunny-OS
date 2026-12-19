@@ -1,0 +1,73 @@
+/* SunnyOS Games — a focused local game launcher, no new artwork storage. */
+#Games{--game-gap:clamp(12px,1.1vw,20px);--game-edge:color-mix(in srgb,var(--ice) 16%,transparent);padding-bottom:24px}
+#Games .gameFeature{
+ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:center;
+ gap:clamp(14px,3vw,56px);min-height:clamp(225px,30vh,365px);padding:clamp(24px,3vw,48px);
+ background:radial-gradient(ellipse at 84% 45%,hsl(var(--game-tone,220) 45% 37% / .40),transparent 60%),linear-gradient(120deg,color-mix(in srgb,var(--base) 90%,#080c16),color-mix(in srgb,var(--surface) 48%,var(--base)));
+ border:1px solid var(--game-edge);border-radius:24px;box-shadow:inset 0 1px 0 #ffffff1d,0 14px 40px #0003
+}
+.gameFeatureText{min-width:0;align-self:center;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.gameFeaturePlatform{font-size:13px;font-weight:500;color:var(--muted)}
+#gameFeatureTitle{font-size:clamp(28px,3vw,56px);font-weight:650;letter-spacing:-.035em;line-height:1.1;margin:0;overflow-wrap:anywhere;text-wrap:balance;color:#f4f7ff}
+.gameFeatureActions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:12px}
+#gameFeaturePlay{min-width:120px;padding:12px 27px;font-weight:650;border-radius:12px}
+#gameFavorite{width:45px;height:43px;padding:0;border-radius:12px;font-size:25px;line-height:1;color:var(--ice);background:#ffffff0d}
+#gameFavorite[aria-pressed=true]{color:#ffe6a0;background:#f4db7d19;border-color:#f5d67755}
+.gameArtworkActions{position:relative}
+.gameArtworkActions summary,.gameShelfPrefs summary{cursor:pointer;list-style:none;padding:10px 13px;border:1px solid var(--game-edge);border-radius:12px;color:var(--muted);font-size:13px;background:#ffffff08;white-space:nowrap}
+.gameArtworkActions summary::-webkit-details-marker,.gameShelfPrefs summary::-webkit-details-marker{display:none}
+.gameArtworkActions summary::after,.gameShelfPrefs summary::after{content:' ˅';margin-left:4px}
+.gameArtworkActions[open] summary,.gameShelfPrefs[open] summary{color:#fafbff;border-color:var(--ice)}
+.gameArtworkMenu{position:absolute;top:calc(100% + 6px);left:0;display:grid;gap:5px;min-width:155px;z-index:8;padding:6px;border-radius:12px;border:1px solid var(--game-edge);background:color-mix(in srgb,var(--base) 94%,#111a27);box-shadow:0 8px 24px #0006}
+.gameArtworkMenu button{justify-content:flex-start;text-align:left;border-radius:8px;white-space:nowrap;font-size:13px;background:transparent}
+.gameFeatureVisual{position:relative;min-width:0;height:clamp(180px,24vh,295px);display:flex;justify-content:center;align-items:center}
+#gameFeatureImage{display:block;max-width:100%;max-height:100%;height:100%;width:auto;object-fit:contain;border-radius:14px;box-shadow:0 18px 35px #0006}
+#gameFeatureImage.wide{height:auto;width:100%;max-height:100%;object-fit:contain}
+#gameFeatureInitial{display:grid;place-items:center;aspect-ratio:2/3;height:100%;max-width:100%;border-radius:14px;background:linear-gradient(140deg,hsl(var(--game-tone,220) 46% 34%),#0a1321);color:#ffffffa0;font-size:clamp(38px,4vw,64px);font-weight:700;box-shadow:0 12px 26px #0004}
+.gameShelfHeading{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:24px 0 10px}
+.gameShelfHeading h3{font-size:21px;letter-spacing:-.02em;font-weight:600;margin:0}
+.gameShelfHeading #totalGames{font-size:13px;color:var(--muted)}
+.gameShelfActions{margin-left:auto;display:flex;align-items:center;gap:8px}
+#Games .shelfTools{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:0 0 16px;color:var(--muted)}
+#Games .shelfTools :is(button,input,select),.gameShelfActions button{border-radius:12px;min-height:39px;font-size:13px}
+#Games #search{flex:1;max-width:340px;min-width:160px}
+#gameFavorites[aria-pressed=true]{background:color-mix(in srgb,var(--ice) 17%,var(--base));color:#fff;border-color:var(--ice)}
+.gameShelfPrefs{position:relative;margin-left:auto}
+.gameShelfPrefs label{position:absolute;right:0;top:calc(100% + 6px);z-index:7;min-width:245px;background:color-mix(in srgb,var(--base) 94%,#111a27);border:1px solid var(--game-edge);border-radius:12px;padding:12px;color:#eaf0fa;box-shadow:0 8px 24px #0006}
+#Games #gameList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(clamp(173px,11.2vw,218px),100%),1fr));gap:var(--game-gap);align-items:start}
+#Games .gameCard{
+ border:1px solid var(--game-edge);border-radius:16px;background:color-mix(in srgb,var(--base) 80%,var(--surface));overflow:hidden;min-width:0;
+ transition:border-color .16s,box-shadow .16s
+}
+#Games .gameCard:is(:hover,:focus-within,.selected){border-color:color-mix(in srgb,var(--ice) 72%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--ice) 28%,transparent);transform:none}
+#Games .gameCard .poster{border-radius:15px 15px 0 0;aspect-ratio:2/3}
+#Games .poster img{object-fit:cover;transition:opacity .18s}
+#Games .poster img.wide{object-fit:contain}
+#Games .poster .posterSelect{
+ position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;padding:0;box-shadow:none;background:transparent;z-index:2
+}
+#Games .posterSelect:hover{background:transparent;box-shadow:inset 0 0 0 2px #ffffff38}
+#Games .posterSelect:focus-visible{outline:3px solid var(--ice);outline-offset:-4px}
+#Games .gameFoot{padding:10px 11px;min-height:62px;align-items:center;gap:6px}
+#Games .gameTitle{flex:1;min-width:0}
+#Games .gameFoot strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3;font-size:14px;font-weight:600;color:#f1f5fb}
+#Games .gameLauncher{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+#Games .gameFoot .launch{margin-left:0;width:31px;height:31px;border-radius:9px;padding:0;font-size:12px;color:var(--ice);flex-shrink:0;background:#ffffff09}
+#Games .gameFoot .launch:hover{background:color-mix(in srgb,var(--ice) 20%,var(--base))}
+#gameEmpty{padding:26px 12px;color:var(--muted);text-align:center}
+@media(max-width:850px){
+ #Games .gameFeature{padding:20px;gap:14px;min-height:210px;border-radius:18px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+ #gameFeatureTitle{font-size:clamp(23px,4vw,36px)}
+ .gameFeatureVisual{height:175px}
+ #gameFeaturePlay{min-width:84px;padding:9px 16px}
+ #gameFavorite{width:37px;height:37px}
+ #Games #gameList{grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr))}
+}
+@media(max-width:520px){
+ #Games .gameFeature{grid-template-columns:1fr}
+ .gameFeatureVisual{grid-row:1;height:150px}
+ .gameShelfActions{margin-left:0}
+ .gameShelfPrefs{margin-left:0}
+ #Games #gameList{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){#Games .gameCard,#Games .poster img{transition:none}}

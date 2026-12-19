@@ -1,0 +1,34 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const P=require('../web/game-policy.js'),read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+const steam={id:'temporary-steam-id',artId:'steam-key',source:'Steam',title:'Example 2'};
+const epic={id:'temporary-epic-id',artId:'epic-key',source:'Epic',title:'Example 10'};
+const local={id:'local-id',path:'C:\\Games\\Example.exe',source:'Local',title:'Alpha'};
+test('library filters and sorts stable identities, deduplicating repeated discoveries',()=>{
+ const games=[steam,epic,local,{...steam,id:'new-scan-id'}];
+ assert.deepEqual(P.filter(games).map(g=>g.title),['Alpha','Example 2','Example 10']);
+ assert.deepEqual(P.filter(games,{query:'example',platform:'Steam'}),[steam]);
+ assert.deepEqual(P.filter(games,{favoritesOnly:true,favorites:[P.key(epic)]}),[epic]);
+ assert.deepEqual(P.filter(games,{sort:'recent',recent:{[P.key(epic)]:100,[P.key(steam)]:20}}),[epic,steam,local]);
+ assert.equal(P.key({...steam,id:'new-scan-id'}),P.key(steam));
+});
+test('selection remains attached to a stable game on refresh and falls back safely when filtered',()=>{
+ const fresh={...steam,id:'new-scan'};
+ assert.equal(P.select([epic,fresh],P.key(steam)),fresh);
+ assert.equal(P.select([epic],P.key(steam)),epic);
+ assert.equal(P.select([],P.key(steam)),null);
+});
+test('recent launches retain bounded valid timestamps',()=>{
+ assert.deepEqual(P.markRecent({a:1,b:2,c:'invalid'},'a',3,2),{a:3,b:2});
+});
+test('game card selection is separate from launch and cover work is resource bounded',()=>{
+ const ui=read('web/ui.js'),html=read('web/index.html');
+ assert.ok(html.indexOf('/game-policy.js')<html.indexOf('/ui.js'));
+ assert.match(ui,/select\.onclick=\(\)=>selectGame\(g\)/);
+ assert.match(ui,/play\.onclick=\(\)=>\{selectGame\(g\);launchGame\(g\)\}/);
+ assert.match(ui,/activeCovers<3/);
+ assert.match(ui,/await tryGameImage\(job,url\)/);
+ assert.match(ui,/if\(result\.cancelled\|\|result\.ok===false\)return/);
+ assert.match(read('source/Sunny.cs'),/Send\(id,new\{ok=false,cancelled=true\}\)/);
+ assert.match(read('web/games.css'),/\.gameFeatureVisual/);
+});

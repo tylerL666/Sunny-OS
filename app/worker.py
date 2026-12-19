@@ -23,6 +23,9 @@ async def handle(line):
         if key=='updates':
             import updates
             result=await asyncio.to_thread(updates.action,data)
+        elif key=='diagnostics':
+            import diagnostics
+            result=await asyncio.to_thread(diagnostics.report)
         elif key=='phonelink':result=await asyncio.to_thread(phone.action,data)
         elif key=='discover':
             result=await asyncio.to_thread(discover.search,data)

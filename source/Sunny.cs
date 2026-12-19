@@ -593,6 +593,15 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
             case "wallpapers":BrowserTheme(d);OpenSite("Wallpaper");Send(id,new{ok=true});return;
             case "nexus":BrowserTheme(d);OpenSite("Nexus");Send(id,new{ok=true});return;
             case "browserchat":OpenSite("Chat");Send(id,new{ok=true});return;
+            case "nativehealth":
+                using(var current=Process.GetCurrentProcess()){
+                    long serviceMemory=0;bool serviceAlive=false;
+                    try{if(worker!=null&&!worker.HasExited){worker.Refresh();serviceMemory=worker.WorkingSet64;serviceAlive=true;}}catch{}
+                    Send(id,new{hostBytes=current.WorkingSet64,workerBytes=serviceMemory,workerAlive=serviceAlive,
+                        uptimeSeconds=Math.Max(0,(DateTime.Now-current.StartTime).TotalSeconds),
+                        webview=view.CoreWebView2!=null?view.CoreWebView2.Environment.BrowserVersionString:"Unavailable"});
+                }return;
+            case "diagnostics":break;
             case "preferences":Send(id,Preferences());return;
             case "login":Login((bool)d["on"]);Send(id,Preferences());return;
             case "display":

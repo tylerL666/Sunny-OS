@@ -15,3 +15,13 @@
 
 #upCenter[aria-busy=true] #upStatus::before{content:'';display:inline-block;width:12px;height:12px;margin-right:9px;vertical-align:-1px;border:2px solid #ffffff30;border-top-color:var(--ice);border-radius:50%;animation:sunny-update-spin .9s linear infinite}
 @keyframes sunny-update-spin{to{transform:rotate(360deg)}}
+
+#systemHealth summary{cursor:pointer;color:var(--ice);font-weight:600;font-size:16px}
+#systemHealth .healthHead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:10px}
+#healthResults{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0}
+#healthResults[hidden],#systemHealth [hidden]{display:none!important}
+#healthResults>div{background:#ffffff08;border:1px solid #ffffff14;border-radius:12px;padding:12px}
+#healthResults dt{font-size:12px;color:var(--muted,#c4c9d5)}
+#healthResults dd{margin:6px 0 0;font-weight:600;overflow-wrap:anywhere}
+#healthReport{width:100%;margin-top:12px;resize:vertical}
+#healthNote{font-size:12px;line-height:1.5}

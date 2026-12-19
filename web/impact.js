@@ -2,7 +2,7 @@
 (()=>{
  const theme=()=>Object.fromEntries(['base','surface','ice'].map(k=>[k,getComputedStyle(document.body).getPropertyValue('--'+k).trim()]));
  $('openDiscord').onclick=()=>command('discord',theme());
- const nexus=make('button','','Nexus');nexus.onclick=()=>command('nexus',theme());document.querySelector('nav').append(nexus);
+ const nexus=make('button','','Nexus');nexus.prepend(icon('Nexus'));nexus.setAttribute('aria-label','Nexus browser');nexus.onclick=()=>command('nexus',theme());document.querySelector('nav').append(nexus);
  const dock=make('div','impactDock'),label=make('button');
  dock.setAttribute('role','group');dock.setAttribute('aria-label','Music controls');
  label.onclick=()=>window.sunnyOpenNowPlaying?window.sunnyOpenNowPlaying():show('Media');

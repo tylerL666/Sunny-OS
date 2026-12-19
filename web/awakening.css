@@ -4,7 +4,7 @@
 .awakeBase{object-fit:cover;object-position:73% 49%}
 .panorama .awakeBase{object-position:94% 28%}
 #heroArt .panorama .awakeBase{object-position:94% 19%}
-.awakePrint{position:absolute;right:8%;top:5%;height:90%;max-width:43%;object-fit:contain;border-radius:9px;box-shadow:0 0 0 1px #ffffff40,0 12px 36px #0206168c}
+.awakePrint{position:absolute;right:8%;top:5%;height:90%;max-width:43%;object-fit:contain;border-radius:0;box-shadow:none}
 #evaAmbient .awakePrint{height:84%;top:8%;right:5%;max-width:52%}
 body:not(.quiet) #heroArt .awakeBase{animation:floatScene 28s ease-in-out alternate infinite}
 @keyframes floatScene{from{transform:scale(1)}to{transform:scale(1.035) translateX(-.55%)}}

@@ -1,0 +1,86 @@
+/* 8.0 Aurora — artwork first, calm glass, consistent navigation. */
+body{
+ --aurora-edge:color-mix(in srgb,var(--ice) 22%,transparent);
+ --aurora-glint:color-mix(in srgb,var(--ice) 10%,transparent);
+ --aurora-text:#f3f6fa;
+ --aurora-muted:color-mix(in srgb,var(--ice) 14%,#cad4e0);
+}
+/* A single focal illustration on Overview, with a soft fade rather than a picture frame. */
+.awakePrint{
+ border:0;border-radius:0;box-shadow:none;
+ mask-image:linear-gradient(90deg,transparent 0%,black 19%,black 81%,transparent 100%),linear-gradient(180deg,transparent 0%,black 10%,black 88%,transparent 100%);
+ mask-composite:intersect;
+}
+#heroArt .awakePrint{
+ height:100%;top:0;right:6%;max-width:48%;
+ object-fit:contain;object-position:center;
+}
+#evaAmbient .awakePrint{
+ mask-image:linear-gradient(90deg,transparent 0%,black 20%,black 75%,transparent 100%),linear-gradient(180deg,transparent,black 12%,black 86%,transparent);
+ mask-composite:intersect;
+}
+body:has(#Overview:not([hidden])) #evaAmbient .awakePrint{display:none}
+#Overview #heroArt{mask-image:linear-gradient(90deg,transparent 2%,#000 53%)}
+#Overview #hero{
+ border-radius:22px;
+ border-color:var(--aurora-edge);
+ background-clip:padding-box;
+}
+body[data-glass=on] #Overview #hero{
+ box-shadow:inset 0 1px 0 #ffffff20,0 16px 40px #0003;
+}
+#Overview #hero h1{font-size:clamp(28px,3vw,50px);font-weight:600;line-height:1.13;letter-spacing:-.026em}
+#Overview #hero .eyebrow{font-size:12px;font-weight:550;color:var(--aurora-muted)}
+#Overview #hero #date{font-size:14px;font-weight:400;text-shadow:0 1px 4px #0008}
+#Overview #hero .buttons{gap:10px}
+body[data-glass=on] #Overview :is(.stat,.split article),
+body[data-glass=on] #Settings>article{
+ background:linear-gradient(145deg,var(--aurora-glint),#ffffff02 45%,transparent 85%),var(--glass-fill);
+ border-color:var(--aurora-edge);
+ box-shadow:inset 0 1px 0 #ffffff18,inset 0 -1px 0 #0002,0 10px 28px #0002;
+}
+#Overview .drive{background:transparent;border-color:transparent;box-shadow:none}
+#Overview .drive:hover,#Overview .drive:focus-visible{
+ background:color-mix(in srgb,var(--ice) 8%,transparent);
+ border-color:var(--aurora-edge);
+}
+#Overview :is(.stat small,.drive small,.songMeta small){color:var(--aurora-muted)}
+#Overview :is(.stat strong,.songMeta strong){font-weight:600}
+#Overview #drives .line{gap:12px}
+#Overview .stat small{font-size:13px;line-height:1.45}
+#Overview .stat .kind{font-weight:550;font-size:12px;letter-spacing:.075em}
+#Overview .stack h3,#Overview .split h3{font-size:18px;letter-spacing:-.015em}
+header h2{font-weight:600;letter-spacing:-.023em;line-height:1.22}
+header #clock{font-size:13px}
+body[data-glass] aside nav button,body[data-glass] aside .bottom button[data-page]{
+ display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;justify-content:start;
+ gap:12px;text-align:left;padding-inline:14px;font-size:14px;font-weight:550;
+}
+body[data-glass] aside nav button svg,body[data-glass] aside .bottom button[data-page] svg{
+ width:19px;height:19px;justify-self:center;align-self:center;
+}
+body[data-glass] aside :is(nav button,.bottom button[data-page]).active{
+ background:linear-gradient(105deg,color-mix(in srgb,var(--ice) 13%,transparent),color-mix(in srgb,var(--ice) 4%,transparent));
+ border-color:var(--aurora-edge);
+ box-shadow:inset 2px 0 var(--ice),inset 0 1px 0 #ffffff10;
+}
+body[data-glass=off] aside :is(nav button,.bottom button[data-page]).active{
+ background:color-mix(in srgb,var(--ice) 12%,var(--base));
+}
+body[data-glass=off] #Overview :is(.stat,.split article),body[data-glass=off] #Settings>article{
+ backdrop-filter:none;
+}
+body[data-glass] #musicTabs>div:first-child{border-color:var(--aurora-edge)}
+body[data-glass] .impactDock{border-color:var(--aurora-edge)}
+body[data-glass] aside :is(nav button,.bottom button[data-page]):focus-visible{
+ outline:2px solid var(--ice);outline-offset:2px;
+}
+@media(max-width:1020px){
+ body[data-glass] aside nav button,body[data-glass] aside .bottom button[data-page]{gap:8px;padding-inline:8px;font-size:13px}
+}
+@media(max-width:760px){
+ body[data-glass] aside nav button,body[data-glass] aside .bottom button[data-page]{display:flex;gap:7px;padding-inline:9px}
+ #heroArt .awakePrint{right:0;max-width:46%;height:100%}
+ #Overview #heroArt{mask-image:linear-gradient(90deg,transparent 0%,#000 70%)}
+}
+@media(prefers-reduced-motion:reduce){body[data-glass] aside :is(nav button,.bottom button[data-page]){transition:none}}

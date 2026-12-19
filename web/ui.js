@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id),make=(tag,cls='',text='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
 const icons={
  Comms:"M3 4h18v13H8l-5 4zM8 10h.1M12 10h.1M16 10h.1", Link:"M7 2h10v20H7zM10 18h4",
+ Nexus:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M2 12h20M12 2c3 3 4 6 4 10s-1 7-4 10M12 2c-3 3-4 6-4 10s1 7 4 10',
  Chat:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4q-2 0-2-2V7q0-3 3-3zM7 10h.1M12 10h.1M17 10h.1',
  Photo:'M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M16 8h.1',
  Media:'M9 17V5l12-3v13M9 17a3 3 0 1 1-3-3h3M21 15a3 3 0 1 1-3-3h3',
@@ -13,7 +14,7 @@ const icons={
  Reminders:'M5 17h14l-2-4V9a5 5 0 0 0-10 0v4zM10 20q2 3 4 0M12 2v2',
  Settings:'M4 6h8m4 0h4M4 12h3m4 0h9M4 18h9m4 0h3M12 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
  prev:'M5 5v14M19 5 8 12l11 7z',next:'M19 5v14M5 5l11 7-11 7z',play:'M4 5v14l10-7zM17 6v12M21 6v12',up:'M3 9h4l5-4v14l-5-4H3zM15 12h7M18.5 8.5v7',down:'M3 9h4l5-4v14l-5-4H3zM15 12h7',mute:'M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6'}
-function icon(key){const n=make('span');n.innerHTML='<svg style="display:block" width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.8"><path d="'+icons[key]+'"/></svg>';return n.firstChild}
+function icon(key){const n=make('span');n.innerHTML='<svg aria-hidden="true" focusable="false" style="display:block" width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.8"><path d="'+icons[key]+'"/></svg>';return n.firstChild}
 let tid
 function toast(text){clearTimeout(tid);$('toast').textContent=text;$('toast').hidden=false;tid=setTimeout(()=>$('toast').hidden=true,5500)}
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}

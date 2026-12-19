@@ -3,6 +3,7 @@
  const gallery=$('evaGallery'), mode=$('evaMode'), intensity=$('evaIntensity'),glass=$('glassMode'),
  rotate=$('rotateArt'),group=$('artSet'),seconds=$('artSeconds'),viewer=$('artViewer'),
  hosts=[$('heroArt'),$('evaAmbient')], options=Array.from(gallery.options).slice(1);
+ const presenter=SunnySceneLayer.createPresenter();
  const skies=['glacial','violet','crimson','command','matrix','third'];
  const pilots={rei:'rei',unit01:'shinji',unit02:'asuka',unit05:'mari',unit06:'kaworu',unit08:'mari'};
  const themes={rei:'moon',unit02:'unit02',unit03:'crosses',unit05:'moon',unit06:'moon',unit08:'unit02',unit09:'crosses',nerv:'crosses',mass:'crosses',wille:'moon'};
@@ -27,7 +28,7 @@
  }
  function schedule(){
    clearTimeout(timer);
-   if(!rotate.checked||document.hidden||viewer.open||read('wall','rei')!=='rei'||blob)return;
+   if(!rotate.checked||document.hidden||window.sunnyIsHostCovered?.()||viewer.open||read('wall','rei')!=='rei'||blob)return;
    timer=setTimeout(()=>step(1),Number(seconds.value)*1000);
  }
  function choose(id){gallery.value=id;gallery.dispatchEvent(new Event('change'))}
@@ -42,7 +43,7 @@
    clearTimeout(timer);
    const n=++generation;
    if(read('wall','rei')!=='rei'){
-     hosts.forEach(h=>h.replaceChildren());if(blob)URL.revokeObjectURL(blob);
+     hosts.forEach(h=>presenter.clear(h));if(blob)URL.revokeObjectURL(blob);
      blob=null;active=url='';if(sceneMode.value==='gallery')syncScene();return;
    }
    $('hero').style.setProperty('--wall','linear-gradient(125deg,var(--base),var(--surface))');
@@ -68,12 +69,7 @@
          const print=picture.cloneNode();print.className='awakePrint';layer.append(print);
        }
        if(id.startsWith('wide-'))layer.classList.add('panorama');
-       const previous=Array.from(host.children);
-       host.append(layer);
-       if(previous.length&&!quiet()){
-         const fade=layer.animate([{opacity:0},{opacity:1}],{duration:760,easing:'ease-in-out'});
-         fade.onfinish=()=>previous.forEach(x=>x.remove());
-       }else previous.forEach(x=>x.remove());
+       presenter.present(host,layer,{motion:!quiet()&&!document.hidden&&!window.sunnyIsHostCovered?.(),duration:420});
      });
      if(old)setTimeout(()=>URL.revokeObjectURL(old),1100);
    }catch(e){if(nextBlob)URL.revokeObjectURL(nextBlob);if(n===generation)toast('Artwork unavailable. Try another selection.')}
@@ -110,7 +106,7 @@
  const sceneMode=$('sceneMode'), sceneHost=$('sceneHost'), cinema=$('cinematic');
  restore(sceneMode,'shuffle');
  let bag=[],shown='',wanted='',timerId,revision=0,playing=false,identity='',pendingSong=false;
- const visible=()=>!document.hidden&&!$('Media').hidden&&!cinema.hidden;
+ const visible=()=>!document.hidden&&!window.sunnyIsHostCovered?.()&&!$('Media').hidden&&!cinema.hidden;
  function draw(){
    if(!bag.length){
      bag=sequence().map(o=>o.value);
@@ -130,7 +126,7 @@
    const token=++revision;
    wanted=id;clock();
    if(!id||sceneMode.value==='album'){
-     sceneHost.replaceChildren();shown=wanted='';cinema.classList.remove('withScene');return;
+     presenter.clear(sceneHost);shown=wanted='';cinema.classList.remove('withScene');return;
    }
    if(id===shown)return;
 
@@ -146,13 +142,7 @@
        layer.style.setProperty('--artRatio',String(Number.isFinite(ratio)?ratio:.75));
      }
      img.className='musicSky';layer.append(img);
-     const previous=Array.from(sceneHost.children);
-     if(previous.length>1)previous.slice(0,-1).forEach(el=>el.remove());
-     sceneHost.append(layer);cinema.classList.add('withScene');shown=id;
-     if(!quiet()){
-       const fade=layer.animate([{opacity:0},{opacity:1}],{duration:950,easing:'ease-in-out'});
-       fade.onfinish=()=>previous.forEach(el=>el.remove());
-     }else previous.forEach(el=>el.remove());
+     presenter.present(sceneHost,layer,{motion:!quiet(),duration:480});cinema.classList.add('withScene');shown=id;
    }catch(e){if(token===revision)wanted=shown}
  }
  function syncScene(){
@@ -186,6 +176,7 @@
  const observer=new MutationObserver(syncScene);
  for(const el of [cinema,$('Media')])observer.observe(el,{attributes:true,attributeFilter:['hidden']});
  document.addEventListener('visibilitychange',syncScene);
+ addEventListener('sunnyhostvisibility',()=>{schedule();syncScene()});
  addEventListener('qualitychange',e=>{
    const src=e.detail?.src;
    if(!src||src===url||(active&&portrait(active)&&src===file(backdrop(active))))refresh();

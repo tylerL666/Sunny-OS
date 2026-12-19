@@ -1,5 +1,5 @@
 /* 5.4: dashboard-only visual layer */
-body{--glass-opacity:68%;--glass-blur:22px;--wall-light:.48;--motion-time:360ms;--glass-fill:color-mix(in srgb,var(--base) var(--glass-opacity),transparent);--glass-edge:color-mix(in srgb,var(--ice) 22%,transparent)}
+body{--glass-opacity:60%;--glass-blur:18px;--wall-light:.48;--motion-time:360ms;--glass-fill:color-mix(in srgb,var(--base) var(--glass-opacity),transparent);--glass-edge:color-mix(in srgb,var(--ice) 22%,transparent)}
 body[data-glass=on] :is(aside,article,.stage,dialog,.impactDock,.stat){background:linear-gradient(155deg,#ffffff12,transparent 42%,#ffffff05),var(--glass-fill);border:1px solid var(--glass-edge);backdrop-filter:blur(var(--glass-blur));box-shadow:inset 0 1px 0 #ffffff20,0 14px 36px #0003;border-radius:28px}
 body[data-glass=off] :is(aside,article,.stage,dialog,.impactDock,.stat){backdrop-filter:none;background:var(--panel)}
 #evaAmbient{filter:brightness(var(--wall-light)) saturate(.9)}

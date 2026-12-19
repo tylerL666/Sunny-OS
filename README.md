@@ -8,13 +8,13 @@
 <p align="center">A cinematic, EVA-inspired Windows companion built for a second monitor, a controller, and everyday PC use.</p>
 
 <p align="center">
-  <a href="https://github.com/tylerL666/Sunny-OS/releases/tag/v7.4.1"><img alt="Beta 7.4.1" src="https://img.shields.io/badge/Beta-7.4.1-8edaff?style=flat-square"></a>
+  <a href="https://github.com/tylerL666/Sunny-OS/releases/tag/v7.4.2"><img alt="Beta 7.4.2" src="https://img.shields.io/badge/Beta-7.4.2-8edaff?style=flat-square"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Platform-Windows%20x64-334155?style=flat-square">
-  <img alt="Release checks" src="https://img.shields.io/badge/Checks-77%20passing-238636?style=flat-square">
+  <img alt="Release checks" src="https://img.shields.io/badge/Checks-Windows%20CI-238636?style=flat-square">
 </p>
 
 <p align="center">
-  <a href="https://github.com/tylerL666/Sunny-OS/releases/download/v7.4.1/SunnyOS.zip"><strong>Download SunnyOS 7.4.1 Beta</strong></a> ·
+  <a href="https://github.com/tylerL666/Sunny-OS/releases/download/v7.4.2/SunnyOS-Setup.exe"><strong>Download SunnyOS Setup 7.4.2 Beta</strong></a> ·
   <a href="docs/GETTING_STARTED.md">Installation guide</a> ·
   <a href="docs/DEVELOPMENT.md">Development history</a> ·
   <a href="https://github.com/tylerL666/Sunny-OS/issues">Report an issue</a>
@@ -29,16 +29,17 @@ SunnyOS is a Windows desktop application, not a replacement operating system. It
 | | |
 |---|---|
 | **Recommended system** | Windows 11, 64-bit (x64). Other configurations are not guaranteed. |
-| **Download** | [SunnyOS.zip — 7.4.1 Beta](https://github.com/tylerL666/Sunny-OS/releases/download/v7.4.1/SunnyOS.zip) (about 74 MB) |
+| **Download** | [SunnyOS-Setup.exe — 7.4.2 Beta](https://github.com/tylerL666/Sunny-OS/releases/download/v7.4.2/SunnyOS-Setup.exe) · [Portable ZIP](https://github.com/tylerL666/Sunny-OS/releases/download/v7.4.2/SunnyOS.zip) |
 | **Dependencies** | Windows PowerShell 5.1, .NET Framework 4.8 / x64 compiler, Microsoft Edge WebView2 Runtime. |
 | **Disk space** | Allow at least 1 GB free for extraction, builds and update rollback. |
 | **Optional** | Second monitor, standard-mapped Xbox or PlayStation controller, OpenRGB for supported lighting devices. |
 
-1. Download **SunnyOS.zip** from the release, not GitHub's automatically generated source ZIP.
-2. Right-click the ZIP and choose **Extract All**. Keep every file together in a permanent, writable folder (for example, Documents/SunnyOS).
-3. Open the extracted folder and double-click **Start SunnyOS.cmd**.
-4. The launcher compiles the native Windows application locally and opens SunnyOS. A first run can take a little longer.
-5. Sign in to YouTube Music, Discord and Sunny/ChatGPT using your own accounts when needed. Explore Settings to choose a display, theme and preferences.
+1. Download **SunnyOS-Setup.exe** from the release.
+2. Open Setup, optionally choose a desktop shortcut, and select **Install SunnyOS**. Setup checks prerequisites, verifies and extracts the signed package, and builds the native application for your Windows account.
+3. Select **Open SunnyOS** or use the new Start menu shortcut. No GitHub account or manual PowerShell commands are needed.
+4. Sign in to YouTube Music, Discord and Sunny/ChatGPT with your own accounts when needed. Explore Settings to choose a display, theme and preferences.
+
+The installer includes the public update publisher and defaults to Beta. Existing portable installations can instead update from their existing Update Center. The portable ZIP remains available for manual extraction; follow the setup guide for that option.
 
 No separate Python installation, GitHub account, GitHub Desktop, or developer tools are normally required for the release ZIP. If Windows shows a security prompt, verify the publisher/source and proceed only if you trust the code. This is a beta and its executable is not Authenticode-signed.
 
@@ -86,7 +87,7 @@ YouTube Music's playback menu provides shortcuts for queue, seek, volume, mute, 
 This project is currently distributed on the **Beta** channel.
 
 - [Browse releases](https://github.com/tylerL666/Sunny-OS/releases) to manually download a newer complete ZIP.
-- For in-app updates, download the project's **[public publisher.json](https://raw.githubusercontent.com/tylerL666/Sunny-OS/main/publisher.json)** (save as `publisher.json`). Verify the first copy with Tyler through a trusted channel. In SunnyOS, open **Settings → Update Center → Publisher & local updates → Connect publisher**, choose that file, select **Beta**, then **Check for updates**.
+- The setup executable already includes the public publisher configuration. For **portable installs** without a connected publisher, download the project's **[public publisher.json](https://raw.githubusercontent.com/tylerL666/Sunny-OS/main/publisher.json)** (save as `publisher.json`). Verify the first copy with Tyler through a trusted channel. In SunnyOS, open **Settings → Update Center → Publisher & local updates → Connect publisher**, choose that file, select **Beta**, then **Check for updates**.
 - Once connected, use **Update now** when a signed release is available. Existing local profiles and settings are kept; the updater preserves a rollback copy of the application.
 - Only the public publisher configuration may be distributed. **Never share the private signing key, GitHub tokens, or installed personal profiles.** Verify the publisher configuration with the maintainer before trusting it.
 
@@ -94,12 +95,12 @@ The release ZIP is already usable without connecting a publisher. Do not use the
 
 ## Development status
 
-**7.4.1 — Controller Edition**: the signed beta package has been published, all 77 automated checks passed, and the Windows build and publish workflow completed successfully. Live testing is ongoing on the original development PC; wider hardware and third-party website compatibility remain beta work.
+**7.4.2 — Setup Edition**: introduces a per-user Windows installer with embedded signed release verification, dependency checks, and Start menu/optional desktop shortcuts. The Windows CI verifies the installer archive before publishing. First-run testing on additional PCs is still needed.
 
 Development milestones include the original dashboard, media and artwork integrations, EVA appearance, voice and phone link, signed release automation, cinematic gaming, controller support and the 7.4 interface polish. See the [development history](docs/DEVELOPMENT.md) for details.
 
 - **Current beta source:** [publish/beta](https://github.com/tylerL666/Sunny-OS/tree/publish/beta).
-- **Exact released source:** [v7.4.1](https://github.com/tylerL666/Sunny-OS/tree/v7.4.1).
+- **Exact released source:** [v7.4.2](https://github.com/tylerL666/Sunny-OS/tree/v7.4.2).
 - **Default branch:** the original 6.8.8 source snapshot is retained here alongside this project overview; download the release for the current app.
 
 ## Privacy, limitations & credits

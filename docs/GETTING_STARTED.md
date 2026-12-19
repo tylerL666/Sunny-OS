@@ -2,7 +2,7 @@
 
 [← Back to the project](../README.md)
 
-This guide is for the **7.4.1 Beta** Windows release. SunnyOS is a desktop companion, not a new operating system. It does not replace Windows or install game mods.
+This guide is for the **7.4.2 Beta** Windows release. SunnyOS is a desktop companion, not a new operating system. It does not replace Windows or install game mods.
 
 ## 1. Requirements
 
@@ -15,8 +15,16 @@ No separate Python installation, GitHub account or GitHub Desktop is needed for 
 
 ## 2. Download and run
 
-1. Go to [SunnyOS 7.4.1 Beta](https://github.com/tylerL666/Sunny-OS/releases/tag/v7.4.1).
-2. Under Assets, download [SunnyOS.zip](https://github.com/tylerL666/Sunny-OS/releases/download/v7.4.1/SunnyOS.zip). Do not download the generated Source code ZIP.
+### Recommended: Setup
+
+1. Download [SunnyOS-Setup.exe](https://github.com/tylerL666/Sunny-OS/releases/download/v7.4.2/SunnyOS-Setup.exe) from the official release. It is not Authenticode-signed; verify the source before running it and do not disable security protections.
+2. Open the installer and click **Install SunnyOS**. No administrator access is normally required. The signed package is verified and extracted into `%LOCALAPPDATA%\SunnyOS\Installed`. Setup checks for required runtimes, creates a Start menu shortcut, and optionally creates a desktop shortcut.
+3. Choose **Open SunnyOS**. The public publisher is included, and Beta is the default update channel. Existing installations are not overwritten; if you already have SunnyOS, update it in the app instead.
+
+### Alternative: Portable ZIP
+
+1. Go to [SunnyOS 7.4.2 Beta](https://github.com/tylerL666/Sunny-OS/releases/tag/v7.4.2).
+2. Under Assets, download [SunnyOS.zip](https://github.com/tylerL666/Sunny-OS/releases/download/v7.4.2/SunnyOS.zip). Do not download the generated Source code ZIP.
 3. Right-click the downloaded ZIP and choose **Extract All**. Put the complete extracted folder somewhere permanent and writable, such as Documents/SunnyOS.
 4. Open the folder. Double-click **Start SunnyOS.cmd**. The launcher uses PowerShell to build the native Sunny-Browser executable, then opens it. Wait for the build and keep the entire folder together.
 5. If a console stays open, use it to read the build output; it is intentional for diagnostics. Close it after the app has successfully launched.
@@ -39,7 +47,7 @@ The launch script uses a process-local PowerShell execution-policy override for 
 
 ## 4. Connect the signed updater
 
-The app runs without this step, but an approved publisher configuration makes updating easier.
+Setup includes the configured public publisher, so new Setup users can skip steps 1–4 unless the publisher has been disconnected. Portable users must connect a trusted publisher manually.
 
 1. Download **[publisher.json](https://raw.githubusercontent.com/tylerL666/Sunny-OS/main/publisher.json)** (save the raw file as `publisher.json`). It contains public verification information, not the secret signing key. Verify your first copy with Tyler through a trusted channel.
 2. Open SunnyOS → Settings → Update Center.
@@ -70,4 +78,4 @@ Report problems on [GitHub Issues](https://github.com/tylerL666/Sunny-OS/issues)
 
 ## 6. Uninstall or move SunnyOS
 
-Turn off Start Sunny when I sign in if enabled. Close SunnyOS before moving or deleting its application folder. Local settings and separate site profiles live in the Windows user data directory and are not automatically erased when the program folder is removed; preserve your personal data before deleting it. SunnyOS game discovery and artwork features are not intended to modify game installations, mods or saves.
+Setup does not register a Windows Settings uninstaller in this beta. To remove the setup installation, close SunnyOS, then remove only `%LOCALAPPDATA%\SunnyOS\Installed` and the SunnyOS shortcuts you created. Do not remove the entire SunnyOS user data directory unless you intend to erase your personal settings. Turn off Start Sunny when I sign in if enabled. Close SunnyOS before moving or deleting its application folder. Local settings and separate site profiles live in the Windows user data directory and are not automatically erased when the program folder is removed; preserve your personal data before deleting it. SunnyOS game discovery and artwork features are not intended to modify game installations, mods or saves.

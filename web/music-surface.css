@@ -1,0 +1,43 @@
+/* Resonance: quiet surfaces for the official embedded YouTube Music page.
+   Keep original content, accounts, navigation and all media controls intact. */
+html,body,ytmusic-app{
+ color-scheme:dark;
+ --sunny-music-bar:color-mix(in srgb,var(--sunny-music-base) 87%,var(--sunny-music-surface));
+ --sunny-music-side:color-mix(in srgb,var(--sunny-music-base) 94%,var(--sunny-music-surface));
+ --sunny-music-search:color-mix(in srgb,var(--sunny-music-base) 78%,var(--sunny-music-surface));
+ --sunny-music-edge:color-mix(in srgb,var(--sunny-music-accent) 13%,transparent);
+ --ytmusic-background:var(--sunny-music-base);
+ --ytmusic-nav-bar:var(--sunny-music-bar);
+ --ytmusic-player-bar:var(--sunny-music-bar);
+ --ytmusic-color-white:#f0f4fa;
+ --ytmusic-general-background-a:var(--sunny-music-base);
+ --ytmusic-general-background-b:var(--sunny-music-side);
+ --ytmusic-search-background:var(--sunny-music-search);
+}
+html,body,ytmusic-app,ytmusic-app-layout{background:var(--sunny-music-base)!important}
+body,ytmusic-app{font-family:'Segoe UI Variable Text','Segoe UI',Arial,sans-serif;text-rendering:auto}
+ytmusic-nav-bar,ytmusic-player-bar{
+ background:linear-gradient(110deg,color-mix(in srgb,var(--sunny-music-accent) 4%,transparent),transparent 75%),var(--sunny-music-bar)!important;
+ box-shadow:none!important;
+}
+ytmusic-nav-bar{border-bottom:1px solid var(--sunny-music-edge)}
+ytmusic-player-bar{border-top:1px solid var(--sunny-music-edge)}
+ytmusic-app-layout #guide-wrapper,ytmusic-guide-renderer,ytmusic-mini-guide-renderer{
+ background:var(--sunny-music-side)!important;
+ border-color:var(--sunny-music-edge)!important;
+}
+ytmusic-browse-response #background,ytmusic-app-layout #background{background:transparent!important}
+ytmusic-search-box #search-box{
+ background:var(--sunny-music-search)!important;
+ border-color:var(--sunny-music-edge)!important;
+ border-radius:12px;
+}
+ytmusic-responsive-list-item-renderer,ytmusic-two-row-item-renderer,ytmusic-shelf-renderer,
+ytmusic-player-bar,ytmusic-nav-bar{font-family:'Segoe UI Variable Text','Segoe UI',Arial,sans-serif}
+::selection{background:var(--sunny-music-accent);color:#111}
+:focus-visible{outline-color:var(--sunny-music-accent)!important}
+*{scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
+*::-webkit-scrollbar{width:7px;height:7px}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-thumb{background:#ffffff30;border:1px solid transparent;border-radius:8px;background-clip:content-box}
+*::-webkit-scrollbar-thumb:hover{background:#ffffff66}

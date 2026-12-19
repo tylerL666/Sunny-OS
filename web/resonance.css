@@ -5,7 +5,8 @@
 #musicTabs button:hover{color:white;background:#ffffff12}
 #musicTabs [aria-pressed=true]{background:var(--ice);color:#07101d;font-weight:600}
 #musicTools button{font-size:13px;padding:7px 10px}
-#musicSlot{display:grid;place-items:center;background:var(--base);color:var(--muted);outline:1px solid var(--glass-edge)}
+#musicMenuActions[hidden],#musicTools[hidden]{display:none!important}
+#musicSlot{display:grid;place-items:center;background:var(--base);color:var(--muted);outline:0;border:0;box-shadow:none;overflow:hidden}
 .inLibrary main{padding-bottom:0}
 .inLibrary header{margin-bottom:6px}
 .immersive #musicTabs,#externalMusic{display:none}
@@ -77,3 +78,4 @@ body:not(.quiet) section:not([hidden]){animation:steadyPage var(--motion-time,24
 
 #coverStatus{display:block;margin-top:8px;color:var(--muted);font-size:11px;text-align:center;font-variant-numeric:tabular-nums;line-height:1.4}
 #coverStatus:empty{display:none}
+

@@ -65,7 +65,16 @@ body.nowStage .withScene .trackInfo{text-shadow:none}
 body.inLibrary #musicTabs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;justify-content:center;gap:8px}
 body.inLibrary #musicTabs>div:first-child{grid-column:2;justify-self:center;flex-wrap:nowrap}
 body.inLibrary #musicTools{grid-column:3;justify-self:end;min-width:0;justify-content:flex-end}
-@media(max-width:1250px){body.inLibrary #musicTabs{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}body.inLibrary #musicTools{grid-column:1/-1;grid-row:2;justify-self:end}}
+body.inLibrary main{padding-inline:clamp(8px,1vw,16px)}
+body.inLibrary header{min-height:40px;padding-block:5px}
+body.inLibrary #musicTabs{margin-bottom:4px;gap:5px}
+body.inLibrary #musicTools{grid-column:3;grid-row:1;justify-self:end;padding:0;border:0;background:transparent}
+#musicTabs #musicMenuToggle{width:34px;height:34px;padding:0;flex:none;border:1px solid var(--aurora-edge,var(--border));border-radius:12px;background:var(--glass-fill);color:var(--ice)}
+#musicTabs #musicMenuToggle[aria-expanded=true]{background:color-mix(in srgb,var(--ice) 14%,var(--base))}
+#musicTabs #musicMenuActions{grid-column:1/-1;grid-row:2;justify-self:end;justify-content:flex-end;max-width:100%;border-radius:12px;padding:3px 5px}
+#musicTabs #musicMenuActions[hidden]{display:none!important}
+#musicTabs #musicMenuActions button{padding:5px 9px;font-size:12px}
+@media(max-width:620px){body.inLibrary #musicTabs{grid-template-columns:minmax(0,1fr) auto}body.inLibrary #musicTabs>div:first-child{grid-column:1;justify-self:end;max-width:100%}body.inLibrary #musicTools{grid-column:2}#musicTabs>div:first-child button{padding:5px 8px;font-size:12px}}
 
 
 /* 7.4 unified layout and focus treatment, with no permanent new UI chrome. */
@@ -95,3 +104,4 @@ body:not(.quiet) #Settings>article:not([hidden]){animation:sunny-settings-in .18
 #Settings .option label.grow{min-width:0;line-height:1.6}
 #Settings .option label.grow small{display:block;margin-left:24px;opacity:.8}
 #Settings .option input[type=checkbox]{accent-color:var(--ice)}
+

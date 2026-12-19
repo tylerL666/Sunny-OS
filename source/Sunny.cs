@@ -313,7 +313,11 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
     async void ApplyMusicTheme(){
         try{WebView2 w;if(!players.TryGetValue("Music",out w)||w.CoreWebView2==null)return;
         var core=w.CoreWebView2;Uri u;if(!Uri.TryCreate(core.Source,UriKind.Absolute,out u)||u.GetLeftPart(UriPartial.Authority)!="https://music.youtube.com")return;
-        string css=musicEva?"html,body,ytmusic-app{--ytmusic-background:"+ColorTranslator.ToHtml(browserBackground)+";--ytmusic-nav-bar:"+ColorTranslator.ToHtml(browserBase)+";--ytmusic-player-bar:"+ColorTranslator.ToHtml(browserBase)+";--ytmusic-color-white:#f0f4fa;} ytmusic-app-layout{background:"+ColorTranslator.ToHtml(browserBackground)+"!important;} ytmusic-player-bar,ytmusic-nav-bar{background:"+ColorTranslator.ToHtml(browserBase)+"!important;} ::selection{background:"+ColorTranslator.ToHtml(browserAccent)+";color:#111;}" : "";
+        string themeFile=Path.Combine(folder,"web","music-surface.css");
+        string css=musicEva&&File.Exists(themeFile)?"html{--sunny-music-base:"+ColorTranslator.ToHtml(browserBackground)+";--sunny-music-surface:"+ColorTranslator.ToHtml(browserBase)+";--sunny-music-accent:"+ColorTranslator.ToHtml(browserAccent)+";}"+File.ReadAllText(themeFile):"";
+        // The WebView is an opaque native surface. Match its loading fill to the app;
+        // use the site's own page layers for the glass-like palette, not fake transparency.
+        w.DefaultBackgroundColor=musicEva?browserBackground:Color.FromArgb(10,10,10);
         await core.ExecuteScriptAsync("(()=>{if(location.origin!=='https://music.youtube.com')return;let s=document.getElementById('sunny-music-style');if(s)s.remove();const css="+json.Serialize(css)+";if(css){s=document.createElement('style');s.id='sunny-music-style';s.textContent=css;document.head.appendChild(s);}})()");
         }catch{}
     }
@@ -692,6 +696,7 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
         }catch(Exception ex){Send(id,new{error=ex.GetBaseException().Message});}
     }
 }
+
 
 
 

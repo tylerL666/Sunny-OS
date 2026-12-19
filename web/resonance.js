@@ -1,15 +1,22 @@
 'use strict';
 (()=>{
- const slot=$('musicSlot'), tabs=$('musicTabs'), mini=document.querySelector('.thirdMiniPanel')
- let controllerEpoch=0;
+ const slot=$('musicSlot'), tabs=$('musicTabs'), mini=document.querySelector('.thirdMiniPanel'),menu=$('musicMenuActions'),menuButton=$('musicMenuToggle')
+ let controllerEpoch=0,menuOpen=false;
  let library=false,preferred=read('musicView','library')!=='cinema',frame=0,last='',mounted=false
  function schedule(){if(!frame)frame=requestAnimationFrame(layout)}
+ function setMenu(open,focus=false){
+  menuOpen=!!open;menu.hidden=!menuOpen;menuButton.setAttribute('aria-expanded',String(menuOpen));
+  if(focus)menuButton.focus?.();schedule()
+ }
+ menuButton.onclick=()=>setMenu(!menuOpen);
+ addEventListener('keydown',e=>{if(menuOpen&&e.key==='Escape'){e.preventDefault();e.stopPropagation();setMenu(false,true)}},true);
+ setMenu(false);
  function layout(){
   frame=0
   let data={visible:false}
   if(library&&!$('Media').hidden&&!document.querySelector('dialog[open],.finalIntro')){
    const r=slot.getBoundingClientRect()
-   const bottom=mini&&!mini.hidden?mini.getBoundingClientRect().top-12:innerHeight-16
+   const bottom=mini&&!mini.hidden?mini.getBoundingClientRect().top-8:innerHeight-6
    const height=Math.max(80,Math.round(bottom-r.top))+'px';if(slot.style.height!==height)slot.style.height=height
    // Native placement resolves to physical pixels; remove subpixel layout jitter.
    if(bottom>r.top+60&&r.top>=0)data={visible:true,left:Math.round(r.left)/innerWidth,right:Math.round(r.right)/innerWidth,top:Math.round(r.top)/innerHeight,bottom:Math.round(bottom)/innerHeight}
@@ -24,13 +31,14 @@
   if(document.body.classList.contains('immersive'))$('immersive').click()
   const changed=library!==on||$('cinematic').hidden!==on||slot.hidden===on;
   library=on
+  if(!on)setMenu(false);
   if($('cinematic').hidden!==on)$('cinematic').hidden=on;if(slot.hidden===on)slot.hidden=!on;if($('musicTools').hidden===on)$('musicTools').hidden=!on
   $('musicHome').setAttribute('aria-pressed',String(on))
   $('cinema').setAttribute('aria-pressed',String(!on))
   document.body.classList.toggle('inLibrary',on)
   if(changed)scrollTo(0,0);schedule()
  }
- window.resonance=on=>{if(on){if(document.body.classList.contains('immersive'))$('immersive').click();mode(preferred)}else{controllerEpoch++;library=false;document.body.classList.remove('inLibrary');layout()}}
+ window.resonance=on=>{if(on){if(document.body.classList.contains('immersive'))$('immersive').click();mode(preferred)}else{controllerEpoch++;library=false;setMenu(false);document.body.classList.remove('inLibrary');layout()}}
  $('musicHome').onclick=$('yt').onclick=$('externalMusic').onclick=()=>mode(true,true)
  $('cinema').onclick=()=>mode(false,true)
  window.sunnyOpenNowPlaying=()=>{controllerEpoch++;show('Media');mode(false,true)}
@@ -46,14 +54,18 @@
  }
  window.sunnyMusicController=action=>{
   if($('Media').hidden)return false;
+  if(menuOpen&&action==='back'){setMenu(false,true);return true}
+  if(menuOpen&&action==='down')return false;
   if(action==='search'||action==='context'){mode(true,true);focusMusic(action);return true}
   if(library&&(action==='focus'||action==='down'&&$('musicTabs').contains(document.activeElement)||action==='confirm'&&document.activeElement===$('musicHome'))){focusMusic('focus');return true}
   return false
  }
 
  for(const b of tabs.querySelectorAll('[data-tool]'))b.onclick=()=>{
-  if(b.dataset.tool==='reload'&&!mounted){last='';schedule();return}
-  if(b.dataset.tool==='close'){window.musicStarted=false;window.sunnyMusicWake?.()}command('musicaction',{action:b.dataset.tool})
+  const action=b.dataset.tool;setMenu(false,true);
+  if(action==='reload'&&!mounted){last='';schedule();return}
+  if(action==='close'){window.musicStarted=false;window.sunnyMusicWake?.();mode(false,true);last='';mounted=false}
+  command('musicaction',{action})
  }
  const ro=new ResizeObserver(schedule)
  for(const el of [tabs,document.querySelector('header'),$('notice'),mini,document.querySelector('aside')])if(el)ro.observe(el)
@@ -63,4 +75,5 @@
  if(mini)mo.observe(mini,{attributes:true,attributeFilter:['hidden']})
  addEventListener('resize',schedule);addEventListener('scroll',schedule)
 })()
+
 

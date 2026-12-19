@@ -268,7 +268,7 @@ test('wide backgrounds use a sharp complete foreground and only fill the unused 
 test('cinema keeps the hovered game instead of reverting to saved Fallout on pointer leave',()=>{
  const vm=require('node:vm'),{boot}=require('./startup-smoke.cjs');
  const {context,ids,games}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
- games.onclick();
+ games.onclick();ids.get('gamePlatform').value='all';
  context.fallout={id:'fallout',title:'Fallout',source:'Steam'};
  context.other={id:'other',title:'Other',source:'Steam'};
  vm.runInContext('added=[fallout,other];renderGames();selectGame(fallout)',context);
@@ -276,10 +276,14 @@ test('cinema keeps the hovered game instead of reverting to saved Fallout on poi
  const selected=cards.find(c=>c.coverJob.g.title==='Fallout'),next=cards.find(c=>c.coverJob.g.title==='Other');
  selected.coverJob.heroArt={url:'https://images.gog-statics.com/fallout.jpg',source:'GOG',width:1920,height:1080};
  next.coverJob.heroArt={url:'https://images.gog-statics.com/other.jpg',source:'GOG',width:1920,height:1080};
+ for(const card of [selected,next]){card.coverJob.portraitCover=true;card.coverJob.status='done';context.syncCoverVisibility(card.coverJob)}
  next.events.pointerenter();next.events.pointerleave();
  assert.equal(ids.get('gameHoverImage').src,next.coverJob.heroArt.url);
  assert.equal(next.classList.contains('scene-active'),true);
  assert.equal(selected.classList.contains('scene-active'),false);
+ assert.equal(ids.get('gameFocusCaption').textContent,'Other');
+ context.clearGameHover();context.sunnyRestoreGameScene();
+ assert.equal(ids.get('gameHoverImage').src,next.coverJob.heroArt.url);
 });
 test('local Steam hero is used before online fallbacks and 25 title prefetch has bounded pixels',async()=>{
  const vm=require('node:vm'),{boot}=require('./startup-smoke.cjs');
@@ -335,3 +339,52 @@ test('portrait sizing follows native aspect ratio and motion respects reduced-mo
  assert.doesNotMatch(ui,/attempt\(steamArtwork\([^)]*'header.jpg'/);
 });
 
+
+
+
+test('accent, punctuation, title word order and initialisms improve library search',()=>{
+ assert.equal(P.matchesQuery('Call of Duty®: Modern Warfare III','COD'),true);
+ assert.equal(P.matchesQuery('Tale of Two Wastelands','TTW'),true);
+ assert.equal(P.matchesQuery('Fallout: New Vegas','vegas fallout'),true);
+ assert.equal(P.matchesQuery('Pokémon™','pokemon'),true);
+ assert.equal(P.matchesQuery('Fallout','COD'),false);
+ assert.equal(P.portraitQuality(300,450),.5);
+ assert.equal(P.portraitQuality(600,900),1);
+});
+test('local low-resolution Steam cover upgrades only after a better portrait decodes',async()=>{
+ const {boot}=require('./startup-smoke.cjs');
+ const {context,ids,games,element}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
+ games.onclick();ids.get('onlineArt').checked=true;
+ const job={card:element(),img:{src:'local',naturalWidth:300,naturalHeight:450}};
+ let width=600,height=900,painted=0,requests=0;
+ context.Image=class{decode(){return Promise.resolve()}get naturalWidth(){return width}get naturalHeight(){return height}};
+ context.tryGameImage=async(job,url)=>{requests++;job.img.src=url;return true};
+ height=300;
+ assert.equal(await context.upgradeSteamPortrait(job,'123',()=>painted++),false);
+ assert.equal(job.img.src,'local');assert.equal(requests,0);
+ height=900;
+ assert.equal(await context.upgradeSteamPortrait(job,'123',()=>painted++),true);
+ assert.equal(painted,1);assert.equal(requests,1);assert.match(job.img.src,/library_600x900/);
+ ids.get('onlineArt').checked=false;
+ assert.equal(await context.upgradeSteamPortrait(job,'123',()=>painted++),false);
+ assert.equal(requests,1);
+});
+test('controller browsing remembers selection and restores matching scene; warm work respects current batch',()=>{
+ const vm=require('node:vm'),{boot}=require('./startup-smoke.cjs');
+ const {context,ids,games,storage}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
+ games.onclick();ids.get('gamePlatform').value='all';ids.get('onlineArt').checked=true;
+ context.a={id:'a',title:'Alpha',source:'Steam'};context.b={id:'b',title:'Bravo',source:'Steam'};
+ vm.runInContext('added=[a,b];renderGames()',context);
+ const jobs=ids.get('gameList').children.map(c=>c.coverJob);
+ for(const job of jobs){job.portraitCover=true;job.status='done';job.heroArt={url:'https://images.gog-statics.com/'+job.g.id+'.jpg',source:'GOG',width:1920,height:1080};context.syncCoverVisibility(job)}
+ context.selectGame(context.a);
+ assert.equal(context.sunnyControllerGame('right'),true);
+ assert.equal(JSON.parse(storage.get('selectedGame')),P.key(context.b));
+ assert.equal(ids.get('gameFocusCaption').textContent,'Bravo');
+ context.clearGameHover();context.sunnyRestoreGameScene();
+ assert.equal(ids.get('gameHoverImage').src,jobs.find(j=>j.g.id==='b').heroArt.url);
+ context.jobA=jobs.find(j=>j.g.id==='a');context.jobB=jobs.find(j=>j.g.id==='b');
+ vm.runInContext('warmBatch=new Set([jobB])',context);
+ assert.equal(context.canContinueWarm(context.jobA),false);
+ assert.equal(context.canContinueWarm(context.jobB),true);
+});

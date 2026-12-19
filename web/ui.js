@@ -197,7 +197,7 @@ const gamePolicy=SunnyGamePolicy,gameCards=new Map()
 let selectedGame=read('selectedGame',''),gameFavorites=read('gameFavorites',[]),gameRecent=read('gameRecent',{})
 if(!Array.isArray(gameFavorites))gameFavorites=[]
 if(!gameRecent||typeof gameRecent!=='object'||Array.isArray(gameRecent))gameRecent={}
-let selectedJob=null,favoritesOnly=false,scanningGames=false
+let selectedJob=null,favoritesOnly=false,scanningGames=false,lastCinemaKey=''
 const pendingCovers=[]
 let activeCovers=0
 function enqueueCover(job,priority=false){
@@ -267,6 +267,20 @@ function isPortraitCover(img){
  const ratio=img.naturalWidth/img.naturalHeight
  return img.naturalWidth>=160&&img.naturalHeight>=240&&ratio>=.45&&ratio<=.9
 }
+async function upgradeSteamPortrait(job,steamId,display){
+ if(!/^\d{1,10}$/.test(steamId)||!$('onlineArt').checked||document.hidden||hostCovered||$('Games').hidden||
+    !job.card.isConnected||gamePolicy.portraitQuality(job.img.naturalWidth,job.img.naturalHeight)>=.8)return false;
+ // Decode independently: the current tile stays visible even if the HD request fails.
+ const item=steamArtwork(steamId,'library_600x900.jpg','shared'),probe=new Image();probe.referrerPolicy='no-referrer';probe.decoding='async';probe.src=item.url;
+ let timer;try{
+  await Promise.race([probe.decode(),new Promise((_,bad)=>{timer=setTimeout(()=>bad(Error('Cover upgrade timed out')),2500)})]);
+  if(!job.card.isConnected||document.hidden||hostCovered||$('Games').hidden||job.card.hidden||!$('onlineArt').checked||
+     !isPortraitCover(probe)||gamePolicy.portraitQuality(probe.naturalWidth,probe.naturalHeight)<=gamePolicy.portraitQuality(job.img.naturalWidth,job.img.naturalHeight))return false;
+  const previous=job.img.src;
+  if(!(await tryGameImage(job,item.url))){await tryGameImage(job,previous);return false}
+  display(item);return true
+ }catch{return false}finally{clearTimeout(timer)}
+}
 function syncCoverVisibility(job){
  job.card.hidden=job.filterMatch===false||gameLayout==='cinema'&&job.status==='done'&&!job.portraitCover
  job.card.classList.toggle('portrait-ready',!!job.portraitCover)
@@ -314,7 +328,7 @@ async function paintGame(job){
  function display(item){
   card.classList.add('loaded');img.classList.toggle('wide',img.naturalWidth>img.naturalHeight)
   job.portraitCover=isPortraitCover(img);card.style.setProperty('--tile-ratio',String(img.naturalWidth/img.naturalHeight));syncCoverVisibility(job)
-  job.artSource=item;job.select.title=gameLayout==='grid'&&item.source?'Artwork: '+item.source:''
+  job.artSource=item;if(!job.heroArt&&!job.warmTask)job.warmTried=false;job.select.title=gameLayout==='grid'&&item.source?'Artwork: '+item.source:''
   setFeatureArt(job);scheduleWarmHeroes()
   if(hoverWanted===job&&!$('gameHoverBackdrop').classList.contains('visible'))previewLoadedCover(job)
  }
@@ -339,7 +353,7 @@ async function paintGame(job){
  }
  if(!card.isConnected)return
  if(/^\d{1,10}$/.test(g.steamId)){
-  try{const {art}=await api('cover',{id:g.id});if(art&&await attempt({url:art,source:'Steam (local)',page:'https://store.steampowered.com/app/'+g.steamId+'/'}))return}catch{}
+  try{const {art}=await api('cover',{id:g.id});if(art&&await attempt({url:art,source:'Steam (local)',page:'https://store.steampowered.com/app/'+g.steamId+'/'})){await upgradeSteamPortrait(job,g.steamId,display);return}}catch{}
   if($('onlineArt').checked)for(const cdn of ['shared','shared.fastly','cdn.akamai'])if(await attempt(steamArtwork(g.steamId,'library_600x900.jpg',cdn)))return
  }
  if($('onlineArt').checked&&card.isConnected){
@@ -351,7 +365,7 @@ async function paintGame(job){
  if(wide&&card.isConnected&&await tryGameImage(job,wide.url))display(wide)
 }
 let hoverWanted=null,hoverTimer=null,hoverToken=0,hoverBusy=0,hoverRelease=null
-const warmHeroes=new Map();let warmPixels=0,warmActive=0,warmQueue=[],warmTimer=null,warmIdleTimer=null
+const warmHeroes=new Map();let warmPixels=0,warmActive=0,warmQueue=[],warmTimer=null,warmIdleTimer=null,warmBatch=null
 const MAX_WARM_PIXELS=52000000,MAX_WARM_HEROES=25
 let gameLayout=read('gameLayout','cinema')==='grid'?'grid':'cinema'
 function toggleGameControls(open){$('Games').classList.toggle('library-menu-open',!!open)}
@@ -369,7 +383,7 @@ function clearPreviousHero(){
  if(old){old.hidden=true;old.removeAttribute('src')}
 }
 function clearGameHover(keepVisual=false){
- hoverWanted?.card.classList.remove('scene-active');hoverWanted=null;hoverToken++;clearTimeout(hoverTimer);clearTimeout(hoverRelease)
+ hoverWanted?.card.classList.remove('scene-active');hoverWanted=null;$('gameFocusCaption').hidden=true;hoverToken++;clearTimeout(hoverTimer);clearTimeout(hoverRelease)
  clearPreviousHero();
  if(keepVisual)return;
  currentHero=null;
@@ -377,7 +391,7 @@ function clearGameHover(keepVisual=false){
  hoverRelease=setTimeout(()=>{if(!$('gameHoverBackdrop').classList.contains('visible')){$('gameHoverImage').removeAttribute('src');$('gameHoverBackdrop').style.setProperty('--hero-fill','none')}},350)
 }
 function pauseGameArt(immediate=false){
- warmQueue=[];clearTimeout(warmTimer);warmTimer=null;
+ warmQueue=[];warmBatch=null;clearTimeout(warmTimer);warmTimer=null;
  if(immediate){clearTimeout(warmIdleTimer);warmIdleTimer=null;flushWarm()}
  else if(warmHeroes.size&&warmIdleTimer===null)warmIdleTimer=setTimeout(()=>{warmIdleTimer=null;flushWarm()},12000)
 }
@@ -448,8 +462,9 @@ async function decodeHero(item,timeout=4000){
 }
 function heroScore(item){return safeHeroArt(item)?Math.min(item.width/1920,item.height/1080)||0:0}
 function stillNear(job){return !document.hidden&&!hostCovered&&job.card.isConnected&&!job.card.hidden&&!$('Games').hidden&&$('onlineArt').checked&&gameLayout==='cinema'}
+function canContinueWarm(job){return stillNear(job)&&(!warmBatch||warmBatch.has(job))}
 function warmGameHero(job){
- if(!stillNear(job)||job.warmTask||warmHeroes.has(job)||job.warmTried||job.heroLoading)return
+ if(!canContinueWarm(job)||job.warmTask||warmHeroes.has(job)||job.warmTried||job.heroLoading)return
  const cached=artCatalogCache.get('catalog:'+String(job.g.title||'').trim().slice(0,160).toLowerCase())
  if(!cached&&!safeHeroArt(job.heroArt)&&!safeHeroArt(job.g.publisherArt?.hero)&&!/^\d{1,10}$/.test(job.g.steamId))return
  job.warmTried=true;warmActive++
@@ -459,14 +474,14 @@ function warmGameHero(job){
   // Reuse artwork metadata already fetched for this card; avoid a network catalog sweep.
   if(cached){const art=await cached;candidates.push(...(art.heroes||[]).slice(0,2))}
   for(const item of candidates){
-   if(!stillNear(job)||!safeHeroArt(item))continue
+   if(!canContinueWarm(job)||!safeHeroArt(item))continue
    const img=await decodeHero(item,2800)
-   if(!img||!stillNear(job))continue
+   if(!img||!canContinueWarm(job))continue
    const candidate={...item,width:img.naturalWidth,height:img.naturalHeight}
    if(heroScore(candidate)>=heroScore(job.heroArt)){job.heroArt=candidate;rememberWarm(job,img);if(hoverWanted===job&&!$('Games').hidden&&!job.card.hidden&&($('gameHoverArt').checked||selectedJob===job))showGameHero(candidate)}
    if(fullHDHero(candidate))break
   }
- })().catch(()=>{}).finally(()=>{if(!stillNear(job)&&!warmHeroes.has(job))job.warmTried=false;job.warmTask=null;warmActive--;pumpWarmHeroes()})
+ })().catch(()=>{}).finally(()=>{if(!canContinueWarm(job)&&!warmHeroes.has(job))job.warmTried=false;job.warmTask=null;warmActive--;pumpWarmHeroes()})
 }
 function pumpWarmHeroes(){
  while(warmActive<4&&warmQueue.length){const job=warmQueue.shift();warmGameHero(job)}
@@ -480,21 +495,23 @@ function scheduleWarmHeroes(){
   const nearby=[...gameCards.values()].filter(job=>stillNear(job)&&job.card.getBoundingClientRect)
    .map(job=>({job,rect:job.card.getBoundingClientRect()}))
    .sort((a,b)=>Math.abs((a.rect.left+a.rect.right)/2-center)-Math.abs((b.rect.left+b.rect.right)/2-center))
-  const batch=nearby.slice(0,25).map(x=>x.job),batchSet=new Set(batch)
+  const batch=nearby.slice(0,25).map(x=>x.job),batchSet=new Set(batch);warmBatch=batchSet
   // Preload covers and backgrounds in the same 25-game window. Cancel queued work outside it.
   for(let i=pendingCovers.length-1;i>=0;i--)if(!batchSet.has(pendingCovers[i])){pendingCovers[i].status='idle';pendingCovers.splice(i,1)}
-  if(selectedJob&&batchSet.has(selectedJob))enqueueCover(selectedJob,true)
+  const priority=hoverWanted&&batchSet.has(hoverWanted)?hoverWanted:selectedJob&&batchSet.has(selectedJob)?selectedJob:null;
+  if(priority)enqueueCover(priority,true)
   for(const job of batch)enqueueCover(job)
   warmQueue=batch.filter(job=>!job.warmTask&&!warmHeroes.has(job)&&!job.warmTried);
-  if(selectedJob&&warmQueue.includes(selectedJob))warmQueue.unshift(warmQueue.splice(warmQueue.indexOf(selectedJob),1)[0]);pumpWarmHeroes()
+  if(priority&&warmQueue.includes(priority))warmQueue.unshift(warmQueue.splice(warmQueue.indexOf(priority),1)[0]);pumpWarmHeroes()
  },40)
 }
 function fullHDHero(item){return safeHeroArt(item)&&item.width>=1920&&item.height>=1080}
 function queueGameHover(job,selected=false){
- if((!selected&&!$('gameHoverArt').checked)||$('Games').hidden||!job?.card.isConnected)return
+ if((!selected&&!$('gameHoverArt').checked)||$('Games').hidden||!job?.card.isConnected||job.card.hidden)return
  if(hoverWanted===job)return
  const ready=$('onlineArt').checked&&safeHeroArt(job.heroArt);
  clearGameHover(!!(ready&&currentHero&&motionAllowed()));hoverWanted=job;job.card.classList.add('scene-active')
+ if(gameLayout==='cinema'){if(job.key)lastCinemaKey=job.key;const caption=$('gameFocusCaption');caption.textContent=job.g.title;caption.hidden=false}
  if($('onlineArt').checked&&safeHeroArt(job.heroArt)){showGameHero(job.heroArt);if(fullHDHero(job.heroArt)||job.heroComplete)return}
  if(job.heroComplete){if(!safeHeroArt(job.heroArt))$('gameHoverBackdrop').classList.remove('visible');return}
  if(!safeHeroArt(job.heroArt)||!$('onlineArt').checked)previewLoadedCover(job)
@@ -504,7 +521,14 @@ function restoreGameScene(){
  if(gameLayout==='cinema'&&selectedJob&&!$('Games').hidden)queueGameHover(selectedJob,true)
  else clearGameHover()
 }
-window.sunnyRestoreGameScene=()=>{clearTimeout(warmIdleTimer);warmIdleTimer=null;restoreGameScene();nextCover();scheduleWarmHeroes()}
+window.sunnyRestoreGameScene=()=>{
+ clearTimeout(warmIdleTimer);warmIdleTimer=null;
+ const recent=gameCards.get(lastCinemaKey);
+ if(gameLayout==='cinema'&&recent?.portraitCover&&!recent.card.hidden&&$('gameHoverArt').checked){
+  queueGameHover(recent);recent.card.scrollIntoView?.({block:'nearest',inline:'nearest',behavior:'instant'})
+ }else restoreGameScene();
+ nextCover();scheduleWarmHeroes()
+}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGameArt(true);else if(!hostCovered&&!$('Games').hidden){nextCover();scheduleWarmHeroes()}})
 function setGameLayout(value,remember=true){
  const next=value==='grid'?'grid':'cinema'
@@ -531,7 +555,7 @@ async function runGameHover(){
  const job=hoverWanted,token=hoverToken,g=job.g
  hoverBusy++;job.heroLoading=true
  let bestHeroScore=safeHeroArt(job.heroArt)?Math.min(job.heroArt.width/1920,job.heroArt.height/1080)||0:0
- const valid=()=>token===hoverToken&&hoverWanted===job&&job.card.isConnected&&!job.card.hidden&&!$('Games').hidden&&$('onlineArt').checked&&($('gameHoverArt').checked||gameLayout==='cinema'&&selectedJob===job)
+ const valid=()=>token===hoverToken&&hoverWanted===job&&job.card.isConnected&&!job.card.hidden&&!document.hidden&&!hostCovered&&!$('Games').hidden&&$('onlineArt').checked&&($('gameHoverArt').checked||gameLayout==='cinema'&&selectedJob===job)
  async function hero(item){
   if(!valid()||!safeHeroArt(item))return false
   try{
@@ -581,7 +605,7 @@ function selectGame(g,remember=true){
  }
  if(!selectedJob){$('gameFeatureImage').removeAttribute('src');clearGameHover();return}
  const {key,card}=selectedJob
- if(remember){selectedGame=key;save('selectedGame',key)}
+ if(remember&&selectedGame!==key){selectedGame=key;save('selectedGame',key)}
  $('gameFeatureTitle').textContent=g.title;$('gameFeaturePlatform').textContent=gameLabel(g)
  $('gameFeatureInitial').textContent=g.title.slice(0,2).toUpperCase()
  feature.style.setProperty('--game-tone',card.querySelector('.poster').style.getPropertyValue('--tone'))
@@ -631,7 +655,7 @@ function gameLabel(g){
 }
 function renderGames(){
  clearGameHover()
- const w=$('gameList');shelfObserver.disconnect();pendingCovers.length=0;warmQueue=[];flushWarm()
+ const w=$('gameList');shelfObserver.disconnect();pendingCovers.length=0;warmQueue=[];warmBatch=null;flushWarm()
  $('gameFeatureImage').removeAttribute('src');selectedJob=null
  w.replaceChildren();gameCards.clear();artURLs.forEach(url=>URL.revokeObjectURL(url));artURLs=[]
  for(const g of gamePolicy.filter([...added,...library])){
@@ -643,7 +667,7 @@ function renderGames(){
   select.addEventListener('dblclick',e=>{if(gameLayout==='cinema'){e.preventDefault();selectGame(g);launchGame(g,true)}})
   select.addEventListener('keydown',e=>{
    if(gameLayout!=='cinema')return
-   if(e.key==='Enter'){e.preventDefault();selectGame(g);launchGame(g,true)}
+   if(e.key==='Enter'){e.preventDefault();if(!e.repeat){selectGame(g);launchGame(g,true)}}
    else if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
     const ready=[...w.children].filter(c=>!c.hidden&&c.coverJob?.portraitCover),i=ready.indexOf(card)
     if(i<0)return
@@ -707,7 +731,7 @@ window.sunnyControllerGame=action=>{
  let job=hoverWanted&&jobs.includes(hoverWanted)?hoverWanted:selectedJob&&jobs.includes(selectedJob)?selectedJob:jobs[0]
  if(action==='left'||action==='right'){const i=jobs.indexOf(job);job=jobs[Math.max(0,Math.min(jobs.length-1,i+(action==='left'?-1:1)))]}
  if(!['focus','left','right','confirm','context'].includes(action))return false
- selectGame(job.g,action==='confirm'||action==='context');job.select.focus?.({preventScroll:true})
+ selectGame(job.g,true);job.select.focus?.({preventScroll:true})
  if(action==='confirm')launchGame(job.g,true)
  if(action==='context'){toggleGameControls(true);$('gameMenuClose').focus?.()}
  return true
@@ -877,4 +901,5 @@ window.addEventListener('DOMContentLoaded',()=>{
  if(startupWorkspace==='Chat'||startupWorkspace==='Nexus')command(startupWorkspace==='Chat'?'chat':'nexus',siteTheme());
  else if(startupWorkspace!=='Overview')show(startupWorkspace);
 },{once:true});
+
 

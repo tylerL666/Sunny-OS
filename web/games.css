@@ -219,3 +219,16 @@ body:has(#Games[data-layout="cinema"]:not([hidden])) main>header{text-shadow:0 1
 #gameHoverBackdrop.hero-fit::before{filter:blur(32px) brightness(.64);transform:scale(1.10)}
 #Games[data-layout="cinema"] #gameSearchToggle:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #Games[data-layout="cinema"] #gameList{scroll-padding-inline:14px}
+
+
+/* Ascension: keep title recognition without bringing back a permanent control panel. */
+#gameFocusCaption{display:none}
+#Games[data-layout="cinema"] #gameFocusCaption:not([hidden]){
+ display:block;align-self:center;margin-top:auto;max-width:min(90%,720px);
+ color:#f3f6fb;font-size:clamp(13px,1vw,17px);font-weight:600;text-align:center;
+ text-shadow:0 1px 5px #000,0 2px 12px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ padding:0 12px;pointer-events:none;
+}
+#Games[data-layout="cinema"] #gameFocusCaption:not([hidden])+#gameList{margin-top:0}
+#Games[data-layout="cinema"].library-menu-open #gameFocusCaption{visibility:hidden}
+body.quiet #Games[data-layout="cinema"] .gameCard.scene-active .poster{transform:none;transition:none}

@@ -13,6 +13,12 @@
  function lyricsDelay(playing,timed,hasLines){return playing&&timed&&hasLines?180:650}
  function audioDelay(peak,live,silentCount){return peak<0?1000:live&&silentCount<20?50:150}
  function telemetryDelay({hidden,phone,visible}){return phone||!hidden&&visible?4000:30000}
- const policy={embeddedDelay,canSampleEmbedded,lyricsDelay,audioDelay,telemetryDelay};
+ function mediaDelay({phone,playing,embedded,covered}){
+  if(phone)return playing?2200:3800;
+  if(playing&&embedded)return 5000;
+  return playing?2200:covered?6500:3800;
+ }
+ const policy={embeddedDelay,canSampleEmbedded,lyricsDelay,audioDelay,telemetryDelay,mediaDelay};
  if(typeof module!=='undefined'&&module.exports)module.exports=policy;else root.SunnyActivityPolicy=policy;
 })(globalThis);
+

@@ -37,3 +37,25 @@ test('production wiring coalesces requests and wakes when player is mounted or p
  assert.match(read('web/index.html'),/src="\/activity-policy.js".*src="\/ui.js"/);
  assert.doesNotMatch(read('web/pulse.js'),/setInterval/);
 });
+
+
+test('general music reconciliation is slower only when fast embedded sampling or covered idle mode can take over',()=>{
+ assert.equal(P.mediaDelay({playing:true,embedded:true}),5000);
+ assert.equal(P.mediaDelay({playing:true,embedded:true,phone:true}),2200);
+ assert.equal(P.mediaDelay({playing:true,embedded:false,covered:true}),2200);
+ assert.equal(P.mediaDelay({playing:false,covered:true}),6500);
+ assert.equal(P.mediaDelay({playing:false,covered:false}),3800);
+});
+test('offscreen work pauses without disabling controls or full startup previews',()=>{
+ const music=read('web/music.js'),ui=read('web/ui.js'),clarity=read('web/clarity.js'),intro=read('web/awakening.js');
+ assert.match(music,/if\(SunnyActivityPolicy.canSampleEmbedded\(activity\(\)\)\)embeddedTimer=setTimeout/);
+ assert.match(music,/if\(document.hidden&&!window.phoneLinked\)return/);
+ assert.match(ui,/function nextCover\(\)\{\s*if\(document.hidden\|\|hostCovered/);
+ assert.match(ui,/chart\(histories\[key\],x.lastChild\)/);
+ assert.doesNotMatch(ui,/getTotalLength\(/);
+ assert.match(clarity,/if\(active\|\|!enabled.checked\|\|!visible\(\)\)return/);
+ assert.match(intro,/fast\?850:2350/);
+ assert.match(intro,/if\(boot.checked\)intro\(true\)/);
+ assert.match(read('web/pulse.js'),/sunnyhostvisibility/);
+ assert.match(read('web/link.js'),/!settings.hidden&&panel&&!panel.hidden/);
+});

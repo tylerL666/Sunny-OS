@@ -249,7 +249,11 @@ test('nearby hero preloading retains decoded art, displays on hover without anot
  context.queueGameHover(job);assert.equal(ids.get('gameHoverImage').src,job.heroArt.url);assert.equal(decodes,1);
  for(let i=0;i<12;i++)context.rememberWarm({card:element()},new context.Image());
  assert.ok(vm.runInContext('warmPixels<=MAX_WARM_PIXELS&&warmHeroes.size<=MAX_WARM_HEROES',context));
- settings.onclick();assert.equal(vm.runInContext('warmHeroes.size',context),0);
+ let release;context.setTimeout=(fn,ms)=>{if(ms===12000)release=fn;return 1};
+ settings.onclick();assert.ok(vm.runInContext('warmHeroes.size',context)>0);assert.equal(typeof release,'function');
+ release();assert.equal(vm.runInContext('warmHeroes.size',context),0);
+ games.onclick();context.rememberWarm({card:element()},new context.Image());
+ context.dispatchEvent=()=>{};context.sunnyHostCovered(true);assert.equal(vm.runInContext('warmHeroes.size',context),0);
 });
 test('wide backgrounds use a sharp complete foreground and only fill the unused margins',()=>{
  const {boot}=require('./startup-smoke.cjs');
@@ -330,3 +334,4 @@ test('portrait sizing follows native aspect ratio and motion respects reduced-mo
  assert.match(css,/prefers-reduced-motion:reduce[^}]*animation:none/);
  assert.doesNotMatch(ui,/attempt\(steamArtwork\([^)]*'header.jpg'/);
 });
+

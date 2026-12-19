@@ -1,16 +1,17 @@
 'use strict';
 (()=>{
 const start=$('linkStart'),stop=$('linkStop'),ip=$('linkIP'),note=$('linkState'),qr=$('linkQR'),box=$('linkBox')
-let on=false,session=0,timer,metrics={},message=''
+let on=false,session=0,timer,metrics={},message='',addressReady=false,addressPending=false
 const request=data=>api('phonelink',data)
 window.linkStats=d=>{metrics={cpu:d.cpu,gpu:d.gpu?.load,temp:d.gpu?.temp,ram:d.ram?.load}}
 async function addresses(){
+ if(addressPending)return;addressPending=true;
  try{
   const {ips}=await request({op:'addresses'})
   ip.replaceChildren(...ips.map(i=>new Option(i,i)))
-  start.disabled=!ips.length
+  addressReady=true;start.disabled=!ips.length
   if(!ips.length)note.textContent='Connect to a private Wi-Fi or Ethernet network first.'
- }catch(e){note.textContent=e.message}
+ }catch(e){note.textContent=e.message}finally{addressPending=false}
 }
 function close(msg){
  session++;on=false;window.phoneLinked=false;window.refreshTelemetry?.();window.sunnyMusicWake?.();clearTimeout(timer);start.disabled=false;stop.hidden=true;ip.disabled=false;box.hidden=true;note.textContent=msg
@@ -52,5 +53,12 @@ bridge?.addEventListener('message',async e=>{
   try{const r=await api('linksearch',{query:result.query});if(!r.status)message='Check the music player'}catch(err){message=err.message}
  }else if(['prev','next','play','mute','up','down'].includes(result.cmd)){message='';control(result.cmd)}
 })
-if(bridge)addresses()
+if(bridge){
+ const settings=$('Settings'),panel=start.closest('article');
+ const maybeAddresses=()=>{if(!settings.hidden&&panel&&!panel.hidden&&!on&&!addressReady)addresses()};
+ const watcher=new MutationObserver(maybeAddresses);
+ watcher.observe(settings,{attributes:true,attributeFilter:['hidden']});if(panel)watcher.observe(panel,{attributes:true,attributeFilter:['hidden']});
+ maybeAddresses();
+}
 })();
+

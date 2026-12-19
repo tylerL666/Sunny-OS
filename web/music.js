@@ -223,6 +223,7 @@ function drawMusic(data,problem=''){
  }
  progress();window.sunnyLyricsWake?.()
 }
+let lastGeneralSample=-Infinity;
 let embeddedEpoch=0,checking=false,embeddedTimer=null,metaRequest=null;
 const activity=()=>({enabled:$('listen').checked,hidden:document.hidden,phone:!!window.phoneLinked,
  media:!$('Media').hidden&&!window.sunnyIsHostCovered?.(),playing:!!track?.playing,boost:performance.now()<fastPollUntil,
@@ -236,9 +237,15 @@ function readEmbedded(){
  return request.promise;
 }
 function scheduleEmbedded(delay=SunnyActivityPolicy.embeddedDelay(activity())){
- clearTimeout(embeddedTimer);embeddedTimer=setTimeout(pollEmbedded,delay);
+ clearTimeout(embeddedTimer);embeddedTimer=null;
+ if(SunnyActivityPolicy.canSampleEmbedded(activity()))embeddedTimer=setTimeout(pollEmbedded,delay);
 }
-window.sunnyMusicWake=()=>{if(!checking)scheduleEmbedded(0)};
+window.sunnyMusicWake=()=>{
+ if(!checking)scheduleEmbedded(0);
+ if(!reading&&(!document.hidden||window.phoneLinked)&&(!$('Media').hidden||window.phoneLinked)&&performance.now()-lastGeneralSample>1500){
+  clearTimeout(playingTimer);playingTimer=setTimeout(refreshMusic,0)
+ }
+};
 async function pollEmbedded(){
  if(!SunnyActivityPolicy.canSampleEmbedded(activity())){scheduleEmbedded();return}
  if(checking)return;
@@ -272,13 +279,13 @@ async function refreshMusic(){
  clearTimeout(playingTimer)
  if(!$('listen').checked){drawMusic({});return}
  if(reading)return
- if(document.hidden&&!window.phoneLinked){playingTimer=setTimeout(refreshMusic,4500);return}
+ if(document.hidden&&!window.phoneLinked)return
  const request=serial,epoch=embeddedEpoch
- reading=true
+ reading=true;lastGeneralSample=performance.now()
  try{
   const [meta,data]=await Promise.all([readEmbedded().catch(()=>({})),api('music',{source:source==='embedded'?'auto':source,artKey}).catch(e=>({error:e.message}))])
   if(meta.title){
-   window.musicStarted=true
+   if(!window.musicStarted){window.musicStarted=true;window.sunnyMusicWake()}
    data.sources=[{id:'embedded',name:'YouTube Music · SUNNY',playing:meta.playing},...(data.sources||[])]
    if(source==='embedded'||(source==='auto'&&(meta.playing||!data.track?.playing))){
     const win=data.track
@@ -291,7 +298,7 @@ async function refreshMusic(){
   if(request===serial&&epoch===embeddedEpoch){drawMusic(data,data.error);if(data.track?.id==='embedded')prepareNext(meta)}
  }
  catch(e){if(request===serial)drawMusic({},'Media session unavailable. '+e.message+' • Windows media buttons are still available.')}
- finally{reading=false;playingTimer=setTimeout(refreshMusic,request!==serial?50:track?.playing?2200:3800)}
+ finally{reading=false;playingTimer=setTimeout(refreshMusic,request!==serial?50:SunnyActivityPolicy.mediaDelay({...activity(),embedded:track?.id==='embedded',covered:!!window.sunnyIsHostCovered?.()}))}
 }
 async function control(key,ratio=0){
  if(['mute','down','up'].includes(key)){command('media',{key});return}
@@ -312,6 +319,7 @@ $('refreshMusic').onclick=()=>{serial++;artKey='';lastArtRetry=-Infinity;if(trac
 $('listen').checked=read('listen',true)
 $('listen').onchange=()=>{save('listen',$('listen').checked);clearNext();serial++;source='auto';window.sunnyMusicWake();refreshMusic()}
 document.addEventListener('visibilitychange',()=>{window.sunnyMusicWake();if(!document.hidden)refreshMusic()})
-setInterval(()=>{if(!document.hidden&&track?.playing&&(!$('Media').hidden||!$('Overview').hidden))progress()},500)
+setInterval(()=>{if(!document.hidden&&!window.sunnyIsHostCovered?.()&&track?.playing&&(!$('Media').hidden||!$('Overview').hidden))progress()},500)
 refreshMusic()
+
 

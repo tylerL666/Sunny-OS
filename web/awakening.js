@@ -186,14 +186,15 @@
 
  glass.onchange();intensity.oninput();refresh();
  const boot=$('bootMotion');boot.checked=read('bootMotion',true);boot.onchange=()=>save('bootMotion',boot.checked);
- function intro(){
+ function intro(fast=false){
    if(quiet())return;
-   const panel=make('div','finalIntro dawn'),logo=document.querySelector('.brand svg').cloneNode(true);
+   const panel=make('div','finalIntro dawn'+(fast?' quickIntro':'')),logo=document.querySelector('.brand svg').cloneNode(true);
    panel.setAttribute('aria-hidden','true');panel.append(logo,make('strong','','SUNNY OS'),make('small','','MAGI   /   AWAKENING'));
    document.body.append(panel);
-   const finish=()=>{panel.remove();removeEventListener('keydown',finish,true)};
-   panel.onclick=finish;addEventListener('keydown',finish,true);setTimeout(finish,2350);
+   let timer;const finish=()=>{clearTimeout(timer);panel.remove();removeEventListener('keydown',finish,true)};
+   panel.onclick=finish;addEventListener('keydown',finish,true);timer=setTimeout(finish,fast?850:2350);
  }
  $('tryIntro').onclick=()=>quiet()?toast('Enable motion to preview startup.'):intro();
- if(boot.checked)intro();
+ if(boot.checked)intro(true);
 })();
+

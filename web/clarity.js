@@ -3,6 +3,7 @@
  const enabled=$('clarityOn'),status=$('clarityState'),clear=$('clarityClear');
  const MAX_COUNT=5,MAX_BYTES=16*1024*1024;
  const copies=new Map(),originals=new Set(),failed=new Map(),pending=new Map();
+ let kick=null;const visible=()=>!document.hidden&&!window.sunnyIsHostCovered?.();
  let bytes=0,active=false,working="",workingEpoch=-1,generation=0;
  enabled.checked=read('clarityOn',true);
  function report(text){status.textContent=text}
@@ -29,7 +30,7 @@
  }
  function discard(){
    for(const c of copies.values())setTimeout(()=>URL.revokeObjectURL(c.url),1000);
-   copies.clear();bytes=0;originals.clear();failed.clear();pending.clear();generation++;
+   clearTimeout(kick);kick=null;copies.clear();bytes=0;originals.clear();failed.clear();pending.clear();generation++;
  }
  async function canvasFallback(img,w,h){
    const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
@@ -42,7 +43,7 @@
  }
  async function build(src){
    const img=new Image();img.decoding='async';img.src=src;
-   await Promise.race([img.decode(),new Promise((_,bad)=>setTimeout(()=>bad(Error('Artwork load timed out')),8000))]);
+   let decodeTimer;try{await Promise.race([img.decode(),new Promise((_,bad)=>{decodeTimer=setTimeout(()=>bad(Error('Artwork load timed out')),8000)})])}finally{clearTimeout(decodeTimer)}
    const size=dimensions(img.naturalWidth,img.naturalHeight);
    if(!size)return null;
    const [w,h]=size;
@@ -56,14 +57,18 @@
        worker.onmessage=({data})=>{clearTimeout(timer);data.blob?resolve(data.blob):reject(Error(data.error||'Encoding unavailable'))};
        worker.postMessage({bitmap,w,h},[bitmap]);
      });
-   }catch{return await canvasFallback(img,w,h)}
+   }catch(e){if(!visible())throw e;return await canvasFallback(img,w,h)}
    finally{worker?.terminate();try{bitmap?.close()}catch{}}
  }
+ function schedulePump(){
+   if(active||kick!==null||!enabled.checked||!pending.size||!visible())return;
+   kick=setTimeout(()=>{kick=null;void pump()},250);
+ }
  async function pump(){
-   if(active||!enabled.checked||document.hidden)return;
+   if(active||!enabled.checked||!visible())return;
    active=true;state();
    try{
-     while(enabled.checked&&pending.size&&!document.hidden){
+     while(enabled.checked&&pending.size&&visible()){
        // The last requested scene takes priority over artwork no longer on screen.
        const src=[...pending.keys()].at(-1),epoch=pending.get(src);pending.delete(src);
        if(copies.has(src)||originals.has(src))continue;
@@ -89,7 +94,7 @@
    if((working!==src||workingEpoch!==generation)&&!pending.has(src)){
      if(pending.size>=4)pending.delete(pending.keys().next().value);
      pending.set(src,generation);
-     void pump();
+     schedulePump();
    }
    return src;
  };
@@ -98,6 +103,8 @@
  clearGeneratedArt(['clarity:v1:']).catch(()=>{});
  enabled.onchange=()=>{save('clarityOn',enabled.checked);discard();state();dispatchEvent(new Event('qualitychange'))};
  clear.onclick=()=>{discard();state();dispatchEvent(new Event('qualitychange'))};
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pump()});
+ document.addEventListener('visibilitychange',schedulePump);
+ addEventListener('sunnyhostvisibility',schedulePump);
  state();
 })();
+

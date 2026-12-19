@@ -67,3 +67,7 @@ body:not(.quiet) .withScene:not(.scenePlaying) .musicSky,body.sleep .withScene .
  .verticalArt .musicSky{width:64%;height:56%;mask-image:linear-gradient(90deg,transparent,black 45%),linear-gradient(black 42%,transparent);mask-composite:intersect}
  .musicScene:after{background:linear-gradient(#04091440,transparent 15%,#040914dd 42%)}
 }
+
+
+.finalIntro.dawn.quickIntro{animation-duration:.8s}
+.quickIntro svg,.quickIntro svg circle,.quickIntro strong,.quickIntro small{animation-duration:.35s;animation-delay:0s}

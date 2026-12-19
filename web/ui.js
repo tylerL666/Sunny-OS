@@ -121,20 +121,23 @@ for(const [k,label] of Object.entries({down:'Volume down',prev:'Previous track',
  const b=make('button',k==='play'?'primary':'');b.title=label;b.setAttribute('aria-label',label);b.append(icon(k));b.dataset.action=k;b.onclick=()=>control(k);$('media').append(b)
 }
 const histories={CPU:[],GPU:[],RAM:[]}
-function chart(vals){
- const box=make('div','spark')
- if(!vals.length)return box
+function chart(vals,existing){
+ const box=existing?.classList.contains('spark')?existing:make('div','spark')
+ if(!box.firstChild)box.innerHTML='<svg width="100%" height="100%" viewBox="0 0 100 42" preserveAspectRatio="none"><path d="M0 40H100M0 20H100" stroke="#273a50" stroke-dasharray="2 3" fill="none"/><path stroke="var(--ice)" vector-effect="non-scaling-stroke" stroke-width="2" fill="none"/><circle cx="99" r="1.6" fill="var(--ice)"/></svg>';
+ const curve=box.querySelector('path:last-of-type'),dot=box.querySelector('circle');
+ if(!vals.length){curve.setAttribute('d','');dot.setAttribute('visibility','hidden');return box}
  const pts=vals.map((v,i)=>[100-(vals.length-i-1)*100/29,39-.37*v])
  let path='M'+pts[0]
  for(let i=1;i<pts.length;i++){const [x,y]=pts[i],prev=pts[i-1],m=(x+prev[0])/2;path+=' C'+m+','+prev[1]+' '+m+','+y+' '+x+','+y}
- const points=path
- box.innerHTML='<svg width="100%" height="100%" viewBox="0 0 100 42" preserveAspectRatio="none"><path d="M0 40H100M0 20H100" stroke="#273a50" stroke-dasharray="2 3" fill="none"/><path d="'+points+'" stroke="var(--ice)" vector-effect="non-scaling-stroke" stroke-width="2" fill="none"/><circle cx="99" cy="'+(39-.37*vals.at(-1))+'" r="1.6" fill="var(--ice)"/></svg>';return box
+ curve.setAttribute('d',path);dot.setAttribute('cy',39-.37*vals.at(-1));dot.removeAttribute('visibility');return box
 }
-function stats(data){
- window.linkStats?.(data)
+let latestStats=null;
+function stats(data,record=true){
+ if(record){latestStats=data;window.linkStats?.(data)}
  const {cpu,gpu,ram}=data,drives=Array.isArray(data.drives)?data.drives:[]
  const v=[['CPU',cpu,(data.name||'CPU unavailable').replace('AMD ','').split(' 12-Core')[0],data.name],['GPU',gpu?.load,gpu?gpu.name.replace('NVIDIA GeForce ','')+' · '+(gpu.temp??'—')+' °C':'No NVIDIA reading',gpu?gpu.name+' · '+(gpu.temp??'—')+' °C · '+(gpu.used??'—')+' / '+(gpu.total??'—')+' GB VRAM':'No NVIDIA reading'],['RAM',ram?.load,ram?ram.used+' / '+ram.total+' GB':'Memory unavailable']]
- for(const [k,n] of v)if(Number.isFinite(n)){histories[k].push(n);if(histories[k].length>30)histories[k].shift()}
+ if(record)for(const [k,n] of v)if(Number.isFinite(n)){histories[k].push(n);if(histories[k].length>30)histories[k].shift()}
+ if(document.hidden||hostCovered)return;
  for(const id of ['stats','detail']){
   const wrap=$(id)
   if(wrap.closest('section')?.hidden)continue;
@@ -143,16 +146,13 @@ function stats(data){
    if(id==='stats')card.onclick=()=>{if(document.body.classList.contains('compact'))compact(false);show('Performance')}
    wrap.append(card)
   }
-  v.forEach(([key,n,desc,long],i)=>{const x=wrap.children[i];x.children[1].textContent=Number.isFinite(n)?n+'%':'—';x.children[2].textContent=id==='detail'&&long?long:desc;const next=chart(histories[key])
-   x.lastChild.replaceWith(next)
-   const curve=next.querySelector('path:last-of-type')
-   if(curve && histories[key].length>1 && next.offsetWidth && !document.body.classList.contains('quiet')){
-    const d=curve.getTotalLength()
-    curve.animate([{strokeDasharray:Math.max(0,d-16)+' '+d},{strokeDasharray:d+' '+d}],{duration:520,easing:'ease-out'})
-   }})
+  v.forEach(([key,n,desc,long],i)=>{const x=wrap.children[i];x.children[1].textContent=Number.isFinite(n)?n+'%':'—';x.children[2].textContent=id==='detail'&&long?long:desc;const next=chart(histories[key],x.lastChild)
+   if(next!==x.lastChild)x.lastChild.replaceWith(next)
+  })
+
  }
  for(const id of ['drives','allDrives']){
-  const wrap=$(id);if(wrap.dataset.drives===JSON.stringify(drives))continue;wrap.dataset.drives=JSON.stringify(drives);wrap.replaceChildren()
+  const wrap=$(id);if(wrap.closest('section')?.hidden)continue;const signature=JSON.stringify(drives);if(wrap.dataset.drives===signature)continue;wrap.dataset.drives=signature;wrap.replaceChildren()
   if(!drives.length)wrap.append(make('p','','No local drives reported.'))
   for(const d of drives){
    const pct=Number.isFinite(d.free)&&Number.isFinite(d.total)&&d.total>0?Math.max(0,Math.min(100,d.free/d.total*100)):0,b=make('button','drive'),line=make('div','line'),track=make('div','track'),bar=make('span',pct<10?'low':'')
@@ -164,10 +164,11 @@ let pending=false,timer,lastTelemetry=0
 function telemetryVisible(){return !hostCovered&&(!$('Overview').hidden||!$('Performance').hidden||!$('Storage').hidden)}
 function telemetryDelay(){return window.SunnyActivityPolicy?.telemetryDelay({hidden:document.hidden,phone:!!window.phoneLinked,visible:telemetryVisible()})??(window.phoneLinked||!document.hidden&&telemetryVisible()?4000:30000)}
 window.refreshTelemetry=()=>{
+ if(telemetryVisible()&&!document.hidden&&latestStats)stats(latestStats,false);
  if(pending)return;
  if(window.phoneLinked||!document.hidden&&telemetryVisible()){
   if(performance.now()-lastTelemetry>3000)poll();
-  else{clearTimeout(timer);timer=setTimeout(poll,4000)}
+  else{clearTimeout(timer);timer=setTimeout(poll,Math.max(0,4000-(performance.now()-lastTelemetry)))}
  }else{clearTimeout(timer);timer=setTimeout(poll,telemetryDelay())}
 };
 document.addEventListener('visibilitychange',()=>window.refreshTelemetry())
@@ -211,6 +212,7 @@ function enqueueCover(job,priority=false){
  nextCover()
 }
 function nextCover(){
+ if(document.hidden||hostCovered||$('Games').hidden)return;
  while(activeCovers<3&&pendingCovers.length){
   const job=pendingCovers.shift()
   if(!job.card.isConnected){job.status='done';continue}
@@ -349,7 +351,7 @@ async function paintGame(job){
  if(wide&&card.isConnected&&await tryGameImage(job,wide.url))display(wide)
 }
 let hoverWanted=null,hoverTimer=null,hoverToken=0,hoverBusy=0,hoverRelease=null
-const warmHeroes=new Map();let warmPixels=0,warmActive=0,warmQueue=[],warmTimer=null
+const warmHeroes=new Map();let warmPixels=0,warmActive=0,warmQueue=[],warmTimer=null,warmIdleTimer=null
 const MAX_WARM_PIXELS=52000000,MAX_WARM_HEROES=25
 let gameLayout=read('gameLayout','cinema')==='grid'?'grid':'cinema'
 function toggleGameControls(open){$('Games').classList.toggle('library-menu-open',!!open)}
@@ -374,7 +376,12 @@ function clearGameHover(keepVisual=false){
  $('gameHoverBackdrop').classList.remove('visible')
  hoverRelease=setTimeout(()=>{if(!$('gameHoverBackdrop').classList.contains('visible')){$('gameHoverImage').removeAttribute('src');$('gameHoverBackdrop').style.setProperty('--hero-fill','none')}},350)
 }
-window.sunnyClearGameHover=()=>{clearGameHover();warmQueue=[];flushWarm();clearTimeout(warmTimer);warmTimer=null}
+function pauseGameArt(immediate=false){
+ warmQueue=[];clearTimeout(warmTimer);warmTimer=null;
+ if(immediate){clearTimeout(warmIdleTimer);warmIdleTimer=null;flushWarm()}
+ else if(warmHeroes.size&&warmIdleTimer===null)warmIdleTimer=setTimeout(()=>{warmIdleTimer=null;flushWarm()},12000)
+}
+window.sunnyClearGameHover=()=>{clearGameHover();pauseGameArt(document.hidden||hostCovered)}
 function previewLoadedCover(job){
  if(gameLayout==='cinema'||hoverWanted!==job||!job.card.classList.contains('loaded')||!job.img.naturalWidth)return false
  const background=$('gameHoverImage');background.src=job.img.src;background.title='Cover preview: '+job.g.title
@@ -424,7 +431,7 @@ async function localGameHero(job){
  try{const {art}=await api('cover',{id:job.g.id,kind:'hero'});const item={url:art,source:'Steam (local)',page:'https://store.steampowered.com/app/'+job.g.steamId+'/'};return safeHeroArt(item)?item:null}catch{return null}
 }
 function rememberWarm(job,img){
- if(!job.card.isConnected||$('Games').hidden||!$('onlineArt').checked)return
+ if(document.hidden||hostCovered||!job.card.isConnected||$('Games').hidden||!$('onlineArt').checked)return
  const pixels=img.naturalWidth*img.naturalHeight
  if(!pixels||pixels>MAX_WARM_PIXELS)return
  if(warmHeroes.has(job)){warmPixels-=warmHeroes.get(job).pixels;warmHeroes.delete(job)}
@@ -440,7 +447,7 @@ async function decodeHero(item,timeout=4000){
  }catch{return null}finally{clearTimeout(timer)}
 }
 function heroScore(item){return safeHeroArt(item)?Math.min(item.width/1920,item.height/1080)||0:0}
-function stillNear(job){return !hostCovered&&job.card.isConnected&&!job.card.hidden&&!$('Games').hidden&&$('onlineArt').checked&&gameLayout==='cinema'}
+function stillNear(job){return !document.hidden&&!hostCovered&&job.card.isConnected&&!job.card.hidden&&!$('Games').hidden&&$('onlineArt').checked&&gameLayout==='cinema'}
 function warmGameHero(job){
  if(!stillNear(job)||job.warmTask||warmHeroes.has(job)||job.warmTried||job.heroLoading)return
  const cached=artCatalogCache.get('catalog:'+String(job.g.title||'').trim().slice(0,160).toLowerCase())
@@ -467,7 +474,7 @@ function pumpWarmHeroes(){
 function scheduleWarmHeroes(){
  if(warmTimer!==null)return;warmTimer=setTimeout(()=>{
   warmTimer=null;
-  if($('Games').hidden||gameLayout!=='cinema'||!$('onlineArt').checked)return
+  if(document.hidden||hostCovered||$('Games').hidden||gameLayout!=='cinema'||!$('onlineArt').checked)return
   const shelf=$('gameList'),rect=shelf.getBoundingClientRect?.();if(!rect)return
   const center=(rect.left+rect.right)/2
   const nearby=[...gameCards.values()].filter(job=>stillNear(job)&&job.card.getBoundingClientRect)
@@ -497,7 +504,8 @@ function restoreGameScene(){
  if(gameLayout==='cinema'&&selectedJob&&!$('Games').hidden)queueGameHover(selectedJob,true)
  else clearGameHover()
 }
-window.sunnyRestoreGameScene=()=>{restoreGameScene();scheduleWarmHeroes()}
+window.sunnyRestoreGameScene=()=>{clearTimeout(warmIdleTimer);warmIdleTimer=null;restoreGameScene();nextCover();scheduleWarmHeroes()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGameArt(true);else if(!hostCovered&&!$('Games').hidden){nextCover();scheduleWarmHeroes()}})
 function setGameLayout(value,remember=true){
  const next=value==='grid'?'grid':'cinema'
  if(next!==gameLayout)clearGameHover()
@@ -869,3 +877,4 @@ window.addEventListener('DOMContentLoaded',()=>{
  if(startupWorkspace==='Chat'||startupWorkspace==='Nexus')command(startupWorkspace==='Chat'?'chat':'nexus',siteTheme());
  else if(startupWorkspace!=='Overview')show(startupWorkspace);
 },{once:true});
+

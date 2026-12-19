@@ -22,8 +22,10 @@
    }catch{}
    player.style.setProperty('--tint','hsl('+hue+' 86% 74%)');
  }
+ let lastPaletteImage=null;
  new MutationObserver(()=>{
    const image=host.lastElementChild?.querySelector('.musicSky');
+   if(image===lastPaletteImage)return;lastPaletteImage=image;
    if(image)palette(image);else player.style.removeProperty('--tint');
  }).observe(host,{childList:true});
  function wake(){
@@ -39,7 +41,7 @@
  gain.value=String(Math.min(150,Math.max(25,Number(read('pulseGain',100))||100)));
  function gainLabel(){$('pulsePercent').textContent=gain.value+'%'}
  gainLabel();gain.oninput=gainLabel;gain.onchange=()=>save('pulseGain',Number(gain.value));
- function canSample(){return !document.hidden&&((open&&running)||(!settings.hidden&&!$('musicPrefs').hidden))&&react.checked&&!quiet()&&!!bridge}
+ function canSample(){return !document.hidden&&!window.sunnyIsHostCovered?.()&&((open&&running)||(!settings.hidden&&!$('musicPrefs').hidden))&&react.checked&&!quiet()&&!!bridge}
  function resetSignal(){
    baseline=previous=unchanged=level=silentCount=0;
    light.style.opacity='0';meter.value=0;
@@ -83,7 +85,7 @@
  function sync(){
    const active=!media.hidden&&!player.hidden;
    body.classList.toggle('nowStage',active);
-   open=active&&!document.hidden;
+   open=active&&!document.hidden&&!window.sunnyIsHostCovered?.();
    running=body.classList.contains('playing');
    clearTimeout(peakTimer);
    if(canSample())sample();
@@ -101,9 +103,11 @@
  for(const el of [media,player,settings,$('musicPrefs')])change.observe(el,{attributes:true,attributeFilter:['hidden']});
  change.observe(body,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',sync);
+ window.addEventListener('sunnyhostvisibility',sync);
  for(const event of ['pointermove','keydown','focusin','wheel'])document.addEventListener(event,()=>{if(open)wake()},{passive:true,capture:true});
  document.addEventListener('pointerdown',()=>{if(open){held=true;wake()}},true);
  for(const event of ['pointerup','pointercancel','blur'])window.addEventListener(event,()=>{held=false;if(open)wake()});
  sync();
 })();
+
 

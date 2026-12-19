@@ -260,3 +260,32 @@ test('wide backgrounds use a sharp complete foreground and only fill the unused 
  assert.equal(ids.get('gameHoverBackdrop').classList.contains('hero-fit'),false);
  assert.match(read('web/games.css'),/hero-fit:not\(\.poster-preview\) #gameHoverImage\{position:relative;object-fit:contain/);
 });
+
+test('cinema keeps the hovered game instead of reverting to saved Fallout on pointer leave',()=>{
+ const vm=require('node:vm'),{boot}=require('./startup-smoke.cjs');
+ const {context,ids,games}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
+ games.onclick();
+ context.fallout={id:'fallout',title:'Fallout',source:'Steam'};
+ context.other={id:'other',title:'Other',source:'Steam'};
+ vm.runInContext('added=[fallout,other];renderGames();selectGame(fallout)',context);
+ const cards=ids.get('gameList').children;
+ const selected=cards.find(c=>c.coverJob.g.title==='Fallout'),next=cards.find(c=>c.coverJob.g.title==='Other');
+ selected.coverJob.heroArt={url:'https://images.gog-statics.com/fallout.jpg',source:'GOG',width:1920,height:1080};
+ next.coverJob.heroArt={url:'https://images.gog-statics.com/other.jpg',source:'GOG',width:1920,height:1080};
+ next.events.pointerenter();next.events.pointerleave();
+ assert.equal(ids.get('gameHoverImage').src,next.coverJob.heroArt.url);
+ assert.equal(next.classList.contains('scene-active'),true);
+ assert.equal(selected.classList.contains('scene-active'),false);
+});
+test('local Steam hero is used before online fallbacks and 25 title prefetch has bounded pixels',async()=>{
+ const vm=require('node:vm'),{boot}=require('./startup-smoke.cjs');
+ const {context,ids,games,element}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
+ games.onclick();ids.get('onlineArt').checked=true;
+ context.job={card:element(),g:{id:'local-steam',title:'Example',steamId:'123'}};
+ vm.runInContext(`window.calls=[];api=async(key,data)=>{calls.push([key,data.kind]);return {art:'data:image/jpeg;base64,/9j/AA=='}};window.Image=class{decode(){return Promise.resolve()}get naturalWidth(){return 1920}get naturalHeight(){return 1080}};queueGameHover(job)`,context);
+ await context.runGameHover();
+ assert.equal(ids.get('gameHoverImage').src,'data:image/jpeg;base64,/9j/AA==');
+ assert.equal(context.calls.length,1);
+ assert.equal(vm.runInContext('MAX_WARM_HEROES',context),25);
+ assert.match(read('web/ui.js'),/nearby.slice\(0,25\)/);
+});

@@ -86,4 +86,30 @@ class GameArtwork(unittest.TestCase):
         def unavailable(*args):raise OSError('offline')
         self.assertEqual(gameart.concept_art('Example',unavailable),{'heroes':[]})
 
+    def test_steam_game_screens_only_use_matching_game_and_safe_host(self):
+        def req(endpoint,params):
+            self.assertEqual(endpoint,gameart.STEAM_DETAILS)
+            self.assertEqual(params['appids'],'123')
+            return {'123':{'success':True,'data':{'steam_appid':123,'type':'game','screenshots':[
+                {'path_full':'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/123/ss_a.jpg'},
+                {'path_full':'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/999/ss_b.jpg'},
+                {'path_full':'https://evil.test/apps/123/ss_c.jpg'}]}}}
+        self.assertEqual(len(gameart.steam_screens('123','Game',req)['heroes']),1)
+        self.assertEqual(gameart.steam_screens('not-id','Game',req)['heroes'],[])
+        def restricted(*args):
+            result=req(*args)
+            result['123']['data']['content_descriptors']={'ids':[3]}
+            return result
+        self.assertEqual(gameart.steam_screens('123','Game',restricted)['heroes'],[])
+
+    def test_local_hero_preference_never_reads_portrait_as_hero(self):
+        import tempfile,covers
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)/'appcache'/'librarycache'
+            root.mkdir(parents=True)
+            (root/'123_library_600x900.jpg').write_bytes(b'\xff\xd8\xffportrait')
+            self.assertEqual(covers.local(temp,'123',hero=True),'')
+            (root/'123_library_hero.jpg').write_bytes(b'\xff\xd8\xfflandscape')
+            self.assertTrue(covers.local(temp,'123',hero=True).startswith('data:image/jpeg;base64,'))
+
 if __name__=='__main__':unittest.main()

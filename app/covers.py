@@ -1,11 +1,11 @@
 """Only read artwork associated with a locally enumerated Steam app."""
 from pathlib import Path
 import re,base64
-def local(root,app):
+def local(root,app,hero=False):
     if not root or not re.fullmatch('[0-9]{1,10}',app):return ''
     folder=Path(root)/'appcache'/'librarycache'
     base=folder/app
-    for name in ['library_600x900_2x','library_600x900','library_capsule','library_hero','header']:
+    for name in (['library_hero_2x','library_hero'] if hero else ['library_600x900_2x','library_600x900','library_capsule','library_hero','header']):
         files=[folder/(app+'_'+name+'.jpg'),base/(name+'.jpg'),*base.glob('*/'+name+'.jpg')]
         for file in files:
             try:

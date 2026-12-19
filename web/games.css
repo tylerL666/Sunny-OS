@@ -191,3 +191,6 @@ body:has(#Games[data-layout="cinema"]:not([hidden])) #gameHoverBackdrop{transiti
 
 #gameHoverBackdrop.hero-fit::before{content:"";position:absolute;inset:0;background-image:var(--hero-fill);background-size:cover;background-position:center;filter:blur(20px) brightness(.55);transform:scale(1.05)}
 #gameHoverBackdrop.hero-fit:not(.poster-preview) #gameHoverImage{position:relative;object-fit:contain}
+
+#Games[data-layout="cinema"] .gameCard.selected:not(.scene-active){border-color:transparent;box-shadow:none}
+#Games[data-layout="cinema"] .gameCard.scene-active{border-color:var(--ice);box-shadow:0 0 0 1px #ffffff66}

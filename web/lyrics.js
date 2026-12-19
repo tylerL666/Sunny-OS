@@ -4,10 +4,10 @@
  const info='Online lookup sends current song details to LRCLIB. Use only lyrics you have permission to use.';
  const memory=new Map(),imports=new Map();
  let manualUntil=0,manualWasActive=false;
- let enabled=false,timer,trackKey=null,generation=0,active=-2,lines=[],timed=false,request=null,blockedUntil=0,importKey='';
+ let enabled=read('lyricsEnabled',false)===true,timer,trackKey=null,generation=0,active=-2,lines=[],timed=false,request=null,blockedUntil=0,importKey='';
  const options=$('lyricsOptions');
  online.checked=read('onlineLyrics',false);
- const visible=()=>enabled&&!media.hidden&&!cinema.hidden&&!document.hidden;
+ const visible=()=>enabled&&!media.hidden&&!cinema.hidden&&!document.hidden&&!window.sunnyIsHostCovered?.();
  const message=text=>{if(status.textContent!==text)status.textContent=text};
  function cachePut(map,key,value){map.delete(key);map.set(key,value);while(map.size>6)map.delete(map.keys().next().value)}
  function draw(item){
@@ -103,9 +103,9 @@
    cinema.classList.toggle('lyrics-open',now&&enabled);
    if(visible())refresh();else{stop();trackKey=null}
  }
- button.onclick=()=>{if(!media.hidden&&cinema.hidden){enabled=true;$('cinema').click()}else enabled=!enabled;sync()};
+ button.onclick=()=>{if(!media.hidden&&cinema.hidden){enabled=true;$('cinema').click()}else enabled=!enabled;save('lyricsEnabled',enabled);sync()};
  addEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&e.code==='KeyL'&&!media.hidden&&!cinema.hidden&&!e.target.closest?.('input,textarea,select,[contenteditable]')){e.preventDefault();button.click()}});
- $('lyricsClose').onclick=()=>{enabled=false;sync()};
+ $('lyricsClose').onclick=()=>{enabled=false;save('lyricsEnabled',false);sync()};
  online.onchange=()=>{save('onlineLyrics',online.checked);if(!online.checked)memory.clear();stop();refresh()};
  $('lyricsRetry').onclick=()=>{if(trackKey)memory.delete(trackKey);stop();refresh()};
  $('lyricsImport').onclick=()=>{importKey=P.identity(track);if(!importKey)return message('Play a track before importing lyrics.');$('lyricsFile').click()};
@@ -120,6 +120,6 @@
    }catch(e){message(e.message||'Could not read LRC.')}
  };
  const observer=new MutationObserver(sync);for(const el of [media,cinema])observer.observe(el,{attributes:true,attributeFilter:['hidden']});
- document.addEventListener('visibilitychange',sync);sync();
+ document.addEventListener('visibilitychange',sync);window.addEventListener('sunnyhostvisibility',sync);sync();
 })();
 

@@ -49,12 +49,15 @@
   const v=pointerVector(p);
   return actionsForPad(p).length||v.x||v.y||now-lastInput<800?16:80;
  }
- const policy={actionsForPad,createRepeater,directional,pointerVector,pollDelay};
+ function padKey(p){return p?String(p.index)+'|'+String(p.id||''):null}
+ function padInput(p){const v=pointerVector(p);return !!(actionsForPad(p).length||v.x||v.y)}
+ function selectPad(pads,key){const current=pads.find(p=>padKey(p)===key);return current&&padInput(current)?current:pads.find(p=>p!==current&&padInput(p))||current||pads[0]||null}
+ const policy={actionsForPad,createRepeater,directional,pointerVector,pollDelay,padKey,selectPad};
  if(typeof module!=='undefined'&&module.exports){module.exports=policy;return}
  if(!root.document||root.top!==root||root.SunnyController)return;
  const doc=root.document,embedded=!!root.__sunnyControllerEmbedded,music=embedded&&root.location.origin==='https://music.youtube.com';
  const repeater=createRepeater();
- let focused=null,active=false,padIndex=null,originalOutline=null,cursor=null,cursorMode=false,cursorX=0,cursorY=0,lastMotion=0,lastInput=-Infinity,menu=null;
+ let focused=null,active=false,padIndex=null,activePadKey=null,pollTimer=null,pointerPrimed=false,originalOutline=null,cursor=null,cursorMode=false,cursorX=0,cursorY=0,lastMotion=0,lastInput=-Infinity,menu=null;
  const tabs=['Overview','Performance','Storage','Frost','Media','Games','Comms','Reminders','Chat','Nexus','Settings'];
  const selector='button,a[href],input:not([type=hidden]),textarea,select,summary,[role=button],[role=link],[role=menuitem],[role=tab],[role=option],[role=slider],[contenteditable=true],[tabindex]:not([tabindex="-1"])';
  function currentSection(){return doc.querySelector('main section:not([hidden])')}
@@ -228,19 +231,23 @@
  doc.addEventListener('pointermove',e=>{if(e.movementX||e.movementY){active=false;hideCursor();clearFocus()}},true);
  doc.addEventListener('keydown',()=>{active=false;hideCursor();clearFocus()},true);
  function status(text){if(!embedded){const el=doc.getElementById('controllerStatus');if(el&&el.textContent!==text)el.textContent=text}}
+ function schedulePoll(delay){root.clearTimeout(pollTimer);pollTimer=root.setTimeout(poll,delay)}
+ function resetPad(){padIndex=null;activePadKey=null;pointerPrimed=false;lastMotion=0;lastInput=-Infinity;repeater.reset();active=false;hideCursor();closeMenu();clearFocus()}
  function poll(){
   try{
-   if(doc.hidden||!doc.hasFocus()){padIndex=null;repeater.reset();active=false;hideCursor();closeMenu();clearFocus();root.setTimeout(poll,150);return}
+   if(doc.hidden||!doc.hasFocus()){resetPad();schedulePoll(150);return}
    const pads=Array.from(root.navigator.getGamepads?.()||[]).filter(p=>p?.connected&&p.mapping==='standard');
-   const pad=pads.find(p=>p.index===padIndex)||pads.find(p=>actionsForPad(p).length)||pads[0];
-   if(!pad){status('Press a controller button while Sunny is focused.');if(padIndex!==null){repeater.reset();padIndex=null;active=false;hideCursor();closeMenu();clearFocus()}root.setTimeout(poll,150);return}
-   if(padIndex!==pad.index){padIndex=pad.index;repeater.reset()}
+   const pad=selectPad(pads,activePadKey);
+   if(!pad){status('Press a controller button while Sunny is focused.');if(padIndex!==null)resetPad();schedulePoll(150);return}
+   if(activePadKey!==padKey(pad)){resetPad();padIndex=pad.index;activePadKey=padKey(pad)}
    status('Controller connected · standard mapping')
    const now=root.performance.now(),actions=actionsForPad(pad),v=pointerVector(pad);
    if(actions.length||v.x||v.y)lastInput=now;
-   moveCursor(pad,now);for(const action of repeater.tick(actions,now))handle(action);
-   root.setTimeout(poll,pollDelay(pad,now,lastInput));
-  }catch{root.setTimeout(poll,250)}
+   if(!v.x&&!v.y)pointerPrimed=true;if(pointerPrimed)moveCursor(pad,now);for(const action of repeater.tick(actions,now))handle(action);
+   schedulePoll(pollDelay(pad,now,lastInput));
+  }catch{schedulePoll(250)}
  }
- root.setTimeout(poll,120);
+ for(const event of ['gamepadconnected','gamepaddisconnected'])root.addEventListener(event,e=>{if(e.gamepad?.index===padIndex)resetPad();schedulePoll(0)});
+ root.addEventListener('focus',()=>schedulePoll(0));doc.addEventListener('visibilitychange',()=>schedulePoll(0));
+ schedulePoll(120);
 })(globalThis);

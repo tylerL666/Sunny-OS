@@ -10,6 +10,6 @@
    }
  }
  window.selectPreferences=select;
- for(const button of buttons)button.onclick=()=>select(button.dataset.preference);
- select('updates');
+ for(const button of buttons)button.onclick=()=>{select(button.dataset.preference);save('lastPreferenceGroup',button.dataset.preference)};
+ select(read('restoreWorkspace',true)===true?read('lastPreferenceGroup','updates'):'updates');
 })();

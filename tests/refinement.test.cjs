@@ -11,7 +11,7 @@ test('dashboard IDs are unique; game and music art statuses are independent',()=
 test('settings groups preserve each feature and only expose the selected panels',()=>{
  const groups=['updates','desktop','music','voice','phone'],buttons=groups.map(preference=>({dataset:{preference},setAttribute(n,v){this[n]=v}}));
  const panels=[...groups,'desktop'].map(preferenceGroup=>({dataset:{preferenceGroup},hidden:false}));
- const window={};const context={window,$:id=>id==='preferenceNav'?{querySelectorAll:()=>buttons}:{querySelectorAll:()=>panels}};
+ const window={},prefs=new Map();const context={window,read:(k,d)=>prefs.get(k)??d,save:(k,v)=>prefs.set(k,v),$:id=>id==='preferenceNav'?{querySelectorAll:()=>buttons}:{querySelectorAll:()=>panels}};
  vm.runInNewContext(read('web/preferences.js'),context);
  assert.deepEqual(panels.map(p=>p.hidden),[false,true,true,true,true,true]);
  buttons[1].onclick();
@@ -19,6 +19,9 @@ test('settings groups preserve each feature and only expose the selected panels'
  window.selectPreferences('phone');
  assert.equal(buttons[4]['aria-pressed'],'true');
  assert.equal(panels[4].hidden,false);
+ assert.equal(prefs.get('lastPreferenceGroup'),'desktop');
+ vm.runInNewContext(read('web/preferences.js'),context);
+ assert.equal(panels[1].hidden,false);
  window.selectPreferences('unknown');
  assert.equal(panels[0].hidden,false);
 });

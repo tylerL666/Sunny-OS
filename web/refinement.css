@@ -90,3 +90,8 @@ body:not(.quiet) #Settings>article:not([hidden]){animation:sunny-settings-in .18
 #upNotes{line-height:1.65}
 @media(max-width:760px){#Settings .preferenceNav{top:0;scrollbar-width:thin}}
 @media(prefers-reduced-motion:reduce){body:not(.quiet) #Settings>article:not([hidden]){animation:none}}
+
+/* Consistent controls without adding permanent chrome. */
+#Settings .option label.grow{min-width:0;line-height:1.6}
+#Settings .option label.grow small{display:block;margin-left:24px;opacity:.8}
+#Settings .option input[type=checkbox]{accent-color:var(--ice)}

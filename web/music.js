@@ -43,7 +43,8 @@ function prepareNext(meta){
   const urls=SunnyArtPolicy.previewCandidates(next.urls).slice(0,2);
   await Promise.allSettled(urls.map(async url=>{
    const probe=new Image();probe.referrerPolicy='no-referrer';probe.src=url;
-   try{await Promise.race([probe.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),3000))])}catch{return}
+   let timeout;
+   try{await Promise.race([probe.decode(),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),3000)})])}catch{return}finally{clearTimeout(timeout)}
    if(generation!==nextGeneration)return;
    const quality=Math.min(probe.naturalWidth,probe.naturalHeight);
    if(!quality||Math.max(probe.naturalWidth,probe.naturalHeight)>2000)return;
@@ -224,7 +225,7 @@ function drawMusic(data,problem=''){
 }
 let embeddedEpoch=0,checking=false,embeddedTimer=null,metaRequest=null;
 const activity=()=>({enabled:$('listen').checked,hidden:document.hidden,phone:!!window.phoneLinked,
- media:!$('Media').hidden,playing:!!track?.playing,boost:performance.now()<fastPollUntil,
+ media:!$('Media').hidden&&!window.sunnyIsHostCovered?.(),playing:!!track?.playing,boost:performance.now()<fastPollUntil,
  started:!!window.musicStarted,source});
 // Both music samplers share an in-flight metadata request for the same transport generation.
 function readEmbedded(){
@@ -252,7 +253,10 @@ async function pollEmbedded(){
    }
    // The fast player sample also follows scrubs and external seek commands.
    if(!dragging&&Number.isFinite(m.position)&&m.position>=0&&Number.isFinite(m.length)&&m.length>0){
-    track={...track,position:m.position,length:m.length,rate:Number.isFinite(m.rate)&&m.rate>0?m.rate:1};stamp=performance.now()
+    const now=performance.now(),estimated=(track.position||0)+(track.playing?(now-stamp)/1000*(track.rate||1):0);
+    const seeked=Math.abs(m.position-estimated)>.8;
+    track={...track,position:m.position,length:m.length,rate:Number.isFinite(m.rate)&&m.rate>0?m.rate:1};stamp=now;
+    if(seeked){progress();window.sunnyLyricsWake?.()}
    }
    prepareNext(m);return
   }

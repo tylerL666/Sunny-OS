@@ -45,12 +45,30 @@ chatButton.onclick=()=>command('chat',{base:getComputedStyle(document.body).getP
 document.querySelector('nav').append(chatButton)
 $('browserChat').onclick=()=>chatButton.click()
 function siteTheme(){return Object.fromEntries(['base','surface','ice'].map(k=>[k,getComputedStyle(document.body).getPropertyValue('--'+k).trim()]))}
+const workspacePages=new Set(['Overview','Performance','Storage','Frost','Media','Games','Reminders','Settings','Comms','Chat','Nexus']);
+const restoreWorkspace= $('restoreWorkspace');
+restoreWorkspace.checked=read('restoreWorkspace',true)===true;
+const startupWorkspace=read('lastWorkspace','Overview');
+let workspaceReady=false,hostCovered=false;
+function rememberWorkspace(page){
+ if(workspaceReady&&restoreWorkspace.checked&&workspacePages.has(page)&&read('lastWorkspace','Overview')!==page)save('lastWorkspace',page);
+}
+window.sunnyRememberWorkspace=rememberWorkspace;
+restoreWorkspace.onchange=()=>{save('restoreWorkspace',restoreWorkspace.checked);if(restoreWorkspace.checked)rememberWorkspace($('title').textContent)};
+window.sunnyHostCovered=covered=>{
+ if(hostCovered===covered)return;
+ hostCovered=covered;
+ if(covered)window.sunnyClearGameHover?.();else if(!$('Games').hidden)window.sunnyRestoreGameScene?.();
+ window.refreshTelemetry?.();window.sunnyMusicWake?.();
+ dispatchEvent(new Event('sunnyhostvisibility'));
+};
+window.sunnyIsHostCovered=()=>hostCovered;
 let gameScanned=false
 function show(page){
  if(page!=='Games'){window.sunnyClearGameHover?.();window.sunnyCloseGameControls?.()}
  document.querySelectorAll('section').forEach(s=>{const hidden=s.id!==page;if(s.hidden!==hidden)s.hidden=hidden})
  document.querySelectorAll('aside [data-page]').forEach(b=>{b.classList.toggle('active',b.dataset.page===page);b.setAttribute('aria-current',b.dataset.page===page?'page':'false')})
- $('title').textContent=page;scrollTo(0,0)
+ $('title').textContent=page;rememberWorkspace(page);scrollTo(0,0)
  if(window.resonance)window.resonance(page==='Media')
  if(page==='Comms')command('discord',siteTheme());
  if(page==='Settings'){getPrefs()}
@@ -139,7 +157,7 @@ function stats(data){
  }
 }
 let pending=false,timer,lastTelemetry=0
-function telemetryVisible(){return !$('Overview').hidden||!$('Performance').hidden||!$('Storage').hidden}
+function telemetryVisible(){return !hostCovered&&(!$('Overview').hidden||!$('Performance').hidden||!$('Storage').hidden)}
 function telemetryDelay(){return window.SunnyActivityPolicy?.telemetryDelay({hidden:document.hidden,phone:!!window.phoneLinked,visible:telemetryVisible()})??(window.phoneLinked||!document.hidden&&telemetryVisible()?4000:30000)}
 window.refreshTelemetry=()=>{
  if(pending)return;
@@ -394,7 +412,7 @@ function showGameHero(item){
   background.animate([{opacity:.88},{opacity:1}],{duration:140,easing:'ease-out'});
  }
 }
-function dropWarm(job){const entry=warmHeroes.get(job);if(!entry)return;warmPixels-=entry.pixels;warmHeroes.delete(job);if(job.heroArt?.source==='Steam (local)'){delete job.heroArt;job.warmTried=false;job.localHeroChecked=false;job.heroComplete=false}}
+function dropWarm(job){const entry=warmHeroes.get(job);if(!entry)return;warmPixels-=entry.pixels;warmHeroes.delete(job);job.warmTried=false;if(job.heroArt?.source==='Steam (local)'){delete job.heroArt;job.warmTried=false;job.localHeroChecked=false;job.heroComplete=false}}
 function flushWarm(){for(const job of [...warmHeroes.keys()])dropWarm(job)}
 async function localGameHero(job){
  if(!job.g.id||!/^\d{1,10}$/.test(job.g.steamId)||job.localHeroChecked)return null
@@ -418,7 +436,7 @@ async function decodeHero(item,timeout=4000){
  }catch{return null}finally{clearTimeout(timer)}
 }
 function heroScore(item){return safeHeroArt(item)?Math.min(item.width/1920,item.height/1080)||0:0}
-function stillNear(job){return job.card.isConnected&&!job.card.hidden&&!$('Games').hidden&&$('onlineArt').checked&&gameLayout==='cinema'}
+function stillNear(job){return !hostCovered&&job.card.isConnected&&!job.card.hidden&&!$('Games').hidden&&$('onlineArt').checked&&gameLayout==='cinema'}
 function warmGameHero(job){
  if(!stillNear(job)||job.warmTask||warmHeroes.has(job)||job.warmTried||job.heroLoading)return
  const cached=artCatalogCache.get('catalog:'+String(job.g.title||'').trim().slice(0,160).toLowerCase())
@@ -839,3 +857,11 @@ magiTheme.onchange=()=>setMagiTheme(magiTheme.value);setMagiTheme(read('magiThem
 
 
 
+
+// Restore only after the deferred music, game and settings handlers have registered.
+window.addEventListener('DOMContentLoaded',()=>{
+ workspaceReady=true;
+ if(!restoreWorkspace.checked||document.body.classList.contains('compact')||!workspacePages.has(startupWorkspace))return;
+ if(startupWorkspace==='Chat'||startupWorkspace==='Nexus')command(startupWorkspace==='Chat'?'chat':'nexus',siteTheme());
+ else if(startupWorkspace!=='Overview')show(startupWorkspace);
+},{once:true});

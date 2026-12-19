@@ -69,3 +69,14 @@ test('controller polls at 60 Hz during motion and backs off after idle',()=>{
  assert.equal(P.pollDelay(pad([],[0,0,.8,0]),1000,0),16);
  assert.equal(P.pollDelay(pad([0]),1000,0),16);
 });
+
+test('controller handoff keeps active input and recognizes a replacement at the same index',()=>{
+ const a={...pad([]),index:0,id:'Xbox'},b={...pad([]),index:1,id:'DualSense'};
+ assert.equal(P.selectPad([a,b],P.padKey(a)),a);
+ const moving={...b,axes:[0,0,.8,0]};
+ assert.equal(P.selectPad([a,moving],P.padKey(a)),moving);
+ const held={...a,...pad([0]),index:0,id:'Xbox'};
+ assert.equal(P.selectPad([held,moving],P.padKey(a)),held);
+ assert.notEqual(P.padKey(a),P.padKey({...a,id:'Replacement'}));
+ assert.equal(P.selectPad([],P.padKey(a)),null);
+});

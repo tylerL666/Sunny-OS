@@ -309,7 +309,7 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
     }
     [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
     void MediaKey(byte key){keybd_event(key,0,1,UIntPtr.Zero);keybd_event(key,0,3,UIntPtr.Zero);}
-    void Dashboard(){foreach(var p in panes.Values)p.Hide();view.BringToFront();view.Focus();if(!closed)view.CoreWebView2.ExecuteScriptAsync("if(!document.getElementById('Media').hidden||!document.getElementById('Comms').hidden)show('Overview')");}
+    void Dashboard(){foreach(var p in panes.Values)if(p.Visible)p.Hide();view.BringToFront();view.Focus();if(!closed)view.CoreWebView2.ExecuteScriptAsync("window.sunnyHostCovered?.(false);if(!document.getElementById('Media').hidden||!document.getElementById('Comms').hidden)show('Overview');else window.sunnyRememberWorkspace?.(document.getElementById('title').textContent)");}
     void Resonance(){Dashboard();view.CoreWebView2.ExecuteScriptAsync("show('Media')");}
     void MusicLayout(Dictionary<string,object> d){
         Panel panel;
@@ -320,7 +320,7 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
         Rectangle bounds=Rectangle.FromLTRB(pixel("left",view.ClientSize.Width),pixel("top",view.ClientSize.Height),pixel("right",view.ClientSize.Width),pixel("bottom",view.ClientSize.Height));
         if(bounds.Width<50||bounds.Height<50){if(exists)panel.Hide();return;}
         if(!exists){OpenSite("Music");panel=panes["Music"];}
-        panel.Bounds=bounds;
+        if(panel.Bounds!=bounds)panel.Bounds=bounds;
         if(!panel.Visible){panel.Show();panel.BringToFront();}
     }
     async void Transport(int id,Dictionary<string,object> d){
@@ -410,8 +410,12 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
     async void OpenSite(string key){
         if(key!="Music")DetachMirror();
         string url=key=="Wallpaper"?"https://www.evangelion.jp/news/web_screen/":key=="Discord"?"https://discord.com/app":key=="Music"?musicHome:key=="Nexus"?"https://www.google.com/":chatHome,title=key=="Wallpaper"?"EVA ART":key=="Discord"?"COMMS / Discord":key=="Music"?"RESONANCE":key=="Nexus"?"NEXUS":"SUNNY";
-        foreach(var other in panes.Where(x=>x.Key!=key))other.Value.Hide();
-        if(panes.ContainsKey(key)){panes[key].Show();panes[key].BringToFront();players[key].Focus();return;}
+        foreach(var other in panes.Where(x=>x.Key!=key&&x.Value.Visible))other.Value.Hide();
+        if(key!="Music"&&view.CoreWebView2!=null){
+            string workspace=key=="Discord"?"Comms":key=="Wallpaper"?"Frost":key;
+            view.CoreWebView2.ExecuteScriptAsync("window.sunnyHostCovered?.(true);window.sunnyRememberWorkspace?.("+json.Serialize(workspace)+")");
+        }
+        if(panes.ContainsKey(key)){if(!panes[key].Visible){panes[key].Show();panes[key].BringToFront();}if(!players[key].ContainsFocus)players[key].Focus();return;}
         var pane=panes[key]=new Panel{Dock=DockStyle.Fill,BackColor=BackColor};
         var web=players[key]=new WebView2{Dock=DockStyle.Fill,DefaultBackgroundColor=BackColor};
         var bar=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,BackColor=browserBackground,Padding=new Padding(8,4,8,4),WrapContents=true};

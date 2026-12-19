@@ -167,10 +167,10 @@ test('cinema has expandable search, hidden options, and explicit double-click la
  ids.get('gameMenuClose').onclick();
  assert.equal(ids.get('Games').classList.contains('library-menu-open'),false);
 });
-test('cinema uses square tiles, does not show a featured panel or game buttons by default',()=>{
+test('cinema uses uniform-height portrait tiles, does not show a featured panel or game buttons by default',()=>{
  const css=read('web/games.css'),html=read('web/index.html');
  assert.match(css,/#Games\[data-layout="cinema"\] #gameControlPanel\{display:none\}/);
- assert.match(css,/data-layout="cinema"[^{}]*\.gameCard \.poster\{aspect-ratio:1/);
+ assert.match(css,/data-layout="cinema"[^{}]*\.gameCard \.poster\{aspect-ratio:auto;height:var\(--cover-height\)/);
  assert.match(css,/data-layout="cinema"[^{}]*\.gameCard \.gameFoot\{display:none/);
  assert.match(html,/id="gameSearchToggle"[^>]*aria-expanded="false"/);
 });
@@ -205,7 +205,7 @@ test('wheel scrolls cinema horizontally from background and shelf, respects whee
  ids.get('gameLayout').onclick();settings.onclick();assert.equal(wheel(-100),false);
  assert.equal(shelf.scrollLeft,3000);
 });
-test('cinema fills square tiles without letterboxing and never stretches a blurry poster into wallpaper',()=>{
+test('cinema fits full native portrait tiles without letterboxing and never stretches a blurry poster into wallpaper',()=>{
  const {boot}=require('./startup-smoke.cjs');
  const {context,ids,games,element}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
  games.onclick();ids.get('onlineArt').checked=false;
@@ -302,4 +302,31 @@ test('cinema removes gameplay screenshot fallbacks and uses a transparent lower 
  const {context}=boot(ui,read('web/index.html'),P,false,true);
  assert.equal(context.safeHeroArt({url:'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/123/ss_aabb.jpg',source:'Steam'}),false);
  assert.equal(context.safeHeroArt({url:'https://images.gog-statics.com/hero.jpg',source:'GOG'}),true);
+});
+
+test('cinema hides confirmed missing or landscape covers but grid retains launchable games',()=>{
+ const {boot}=require('./startup-smoke.cjs');
+ const {context,ids,element,games}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
+ games.onclick();
+ const missing={card:element(),status:'done',filterMatch:true,portraitCover:false};
+ const pending={card:element(),status:'loading',filterMatch:true,portraitCover:false};
+ const ready={card:element(),status:'done',filterMatch:true,portraitCover:true};
+ assert.equal(context.isPortraitCover({naturalWidth:600,naturalHeight:900}),true);
+ assert.equal(context.isPortraitCover({naturalWidth:616,naturalHeight:353}),false);
+ assert.equal(context.isPortraitCover({naturalWidth:128,naturalHeight:192}),false);
+ for(const job of [missing,pending,ready])context.syncCoverVisibility(job);
+ assert.equal(missing.card.hidden,true);
+ assert.equal(pending.card.hidden,false);
+ assert.equal(ready.card.hidden,false);
+ ids.get('gameLayout').onclick();context.syncCoverVisibility(missing);
+ assert.equal(missing.card.hidden,false);
+});
+test('portrait sizing follows native aspect ratio and motion respects reduced-motion preference',()=>{
+ const css=read('web/games.css'),ui=read('web/ui.js');
+ assert.match(css,/flex:0 0 calc\(var\(--cover-height\) \* var\(--tile-ratio,.6667\)\)/);
+ assert.match(css,/gap:clamp\(9px,.7vw,13px\)/);
+ assert.match(css,/animation:sunny-cover-in .18s/);
+ assert.match(css,/scene-active .poster\{transform:translateY\(-4px\) scale\(1.025\)/);
+ assert.match(css,/prefers-reduced-motion:reduce[^}]*animation:none/);
+ assert.doesNotMatch(ui,/attempt\(steamArtwork\([^)]*'header.jpg'/);
 });

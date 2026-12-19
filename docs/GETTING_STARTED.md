@@ -2,7 +2,7 @@
 
 [← Back to the project](../README.md)
 
-This guide is for the **8.2.2 Beta** Windows release. SunnyOS is a desktop companion, not a new operating system. It does not replace Windows or install game mods.
+This guide is for the **8.3.0 Beta** Windows release. SunnyOS is a desktop companion, not a new operating system. It does not replace Windows or install game mods.
 
 ## 1. Requirements
 
@@ -17,14 +17,14 @@ No separate Python installation, GitHub account or GitHub Desktop is needed for 
 
 ### Recommended: Setup
 
-1. Download [SunnyOS-Setup.exe](https://github.com/tylerL666/Sunny-OS/releases/download/v8.2.2/SunnyOS-Setup.exe) from the official release. It is not Authenticode-signed; verify the source before running it and do not disable security protections.
+1. Download [SunnyOS-Setup.exe](https://github.com/tylerL666/Sunny-OS/releases/download/v8.3.0/SunnyOS-Setup.exe) from the official release. It is not Authenticode-signed; verify the source before running it and do not disable security protections.
 2. Open the installer and click **Install SunnyOS**. No administrator access is normally required. The signed package is verified and extracted into `%LOCALAPPDATA%\SunnyOS\Installed`. Setup checks for required runtimes and offers to obtain the official Microsoft-signed WebView2 Runtime when missing. Setup creates a Start menu shortcut, an optional desktop shortcut, and a per-user Windows Installed apps entry.
 3. Choose **Open SunnyOS**. The public publisher is included, and Beta is the default update channel. Existing installations are not overwritten; if you already have SunnyOS, update it in the app instead.
 
 ### Alternative: Portable ZIP
 
-1. Go to [SunnyOS 8.2.2 Beta](https://github.com/tylerL666/Sunny-OS/releases/tag/v8.2.2).
-2. Under Assets, download [SunnyOS.zip](https://github.com/tylerL666/Sunny-OS/releases/download/v8.2.2/SunnyOS.zip). Do not download the generated Source code ZIP.
+1. Go to [SunnyOS 8.3.0 Beta](https://github.com/tylerL666/Sunny-OS/releases/tag/v8.3.0).
+2. Under Assets, download [SunnyOS.zip](https://github.com/tylerL666/Sunny-OS/releases/download/v8.3.0/SunnyOS.zip). Do not download the generated Source code ZIP.
 3. Right-click the downloaded ZIP and choose **Extract All**. Put the complete extracted folder somewhere permanent and writable, such as Documents/SunnyOS.
 4. Open the folder. Double-click **Start SunnyOS.cmd**. The launcher uses PowerShell to build the native Sunny-Browser executable, then opens it. Wait for the build and keep the entire folder together.
 5. If a console stays open, use it to read the build output; it is intentional for diagnostics. Close it after the app has successfully launched.
@@ -36,7 +36,7 @@ The launch script uses a process-local PowerShell execution-policy override for 
 
 | Feature | Setup |
 |---|---|
-| Games | Open Games and refresh if needed. Supported installed launchers are detected locally. Right-click the Cinema view for library options, grid view, favorites, sort and refresh. Double-click a game to play it; a launcher may require sign-in or updates. |
+| Games | Open Games and refresh if needed. Supported installed launchers are detected locally. Right-click the Cinema view for library options, grid view, favorites, sort and refresh. Search by title, shortened initialism (e.g. COD or TTW), or words in any order. Controller focus remembers the chosen game in Cinema. Double-click a game to play it; a launcher may require sign-in or updates. |
 | Music | Open Resonance / YouTube Music. Sign in with your own Google account and play a song. Switch to Now Playing for the cinematic view. Lyrics require optional online lookup or imported LRC content. |
 | Discord / Sunny | Open the corresponding app and sign in directly with your own account. Existing Chrome cookies are not imported. Embedded login and service features can depend on WebView2 and the provider. |
 | Controller | Connect a standard-mapped controller in Windows, focus SunnyOS and press a button. Left stick/D-pad navigates. Right stick moves the virtual pointer; A/Cross clicks. X/Square opens the music control menu, Y/Triangle focuses search, B/Circle goes back or closes a menu. Text entry still uses a keyboard. |
@@ -64,7 +64,7 @@ If you prefer a manual update, keep the release ZIP unextracted for the updater'
 
 ## 5. Troubleshooting
 
-7.5.2 reduces unnecessary background polling while keeping active playback, phone link and visible telemetry responsive. 7.6.0 adds brief artwork and page transitions; choose Reduced motion under Appearance & desktop to disable motion. 7.7.0 restores your last screen by default (Settings → Appearance & desktop → Restore last screen at startup). The last settings category and lyrics visibility are remembered, and controller handoffs require a fresh press. Embedded pages remain alive when hidden to preserve sessions; Sunny reduces hidden-dashboard work instead of forcibly suspending them. 7.8.0 refines the desktop glass, navigation and dashboard typography; the phone mirroring viewer has been removed, while optional Phone Link remote controls remain. 8.0.0 blends EVA portraits into the overview, avoids duplicate foreground art, bounds artwork crossfades to two layers, and unifies navigation icons. Default glass opacity is 60% and blur 18 px; your explicitly saved settings are preserved. 8.1.0 shortens the automatic startup animation, reuses telemetry charts, pauses queued artwork work on hidden panels, retains a bounded game-art cache for up to 12 seconds on a workspace switch, and reduces redundant music polling. 8.2.2 improves artwork matching and upgrade retries; in Now Playing, open Lyrics options to adjust timing (Earlier/Later, or reset), or click a timed lyric once to seek when the player supports seeking. Adjustments and imported lyrics are session-local. In YouTube Music, the top-right ellipsis opens browser actions including back, forward, reload, Native / EVA theme and stop & close. Actual RAM/CPU savings and external catalog results depend on your setup.
+7.5.2 reduces unnecessary background polling while keeping active playback, phone link and visible telemetry responsive. 7.6.0 adds brief artwork and page transitions; choose Reduced motion under Appearance & desktop to disable motion. 7.7.0 restores your last screen by default (Settings → Appearance & desktop → Restore last screen at startup). The last settings category and lyrics visibility are remembered, and controller handoffs require a fresh press. Embedded pages remain alive when hidden to preserve sessions; Sunny reduces hidden-dashboard work instead of forcibly suspending them. 7.8.0 refines the desktop glass, navigation and dashboard typography; the phone mirroring viewer has been removed, while optional Phone Link remote controls remain. 8.0.0 blends EVA portraits into the overview, avoids duplicate foreground art, bounds artwork crossfades to two layers, and unifies navigation icons. Default glass opacity is 60% and blur 18 px; your explicitly saved settings are preserved. 8.1.0 shortens the automatic startup animation, reuses telemetry charts, pauses queued artwork work on hidden panels, retains a bounded game-art cache for up to 12 seconds on a workspace switch, and reduces redundant music polling. 8.3.0 improves artwork matching and upgrade retries; in Now Playing, open Lyrics options to adjust timing (Earlier/Later, or reset), or click a timed lyric once to seek when the player supports seeking. Adjustments and imported lyrics are session-local. In YouTube Music, the top-right ellipsis opens browser actions including back, forward, reload, Native / EVA theme and stop & close. Actual RAM/CPU savings and external catalog results depend on your setup.
 
 Open **Settings → Updates → System health → Run check** for local diagnostics. The panel reports required app files, native host and local-service memory (excluding WebView2 child processes), estimated managed app storage, update scratch space, publisher and rollback status. Choose Copy report if sharing a diagnostic summary. No report is automatically uploaded. A file-presence check is not a full integrity scan.
 

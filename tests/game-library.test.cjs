@@ -107,3 +107,38 @@ test('community mod artwork passes the browser and native source allowlists',()=
  assert.match(ui,/['"]images.launchbox-app.com['"]/);
  assert.match(native,/"gamesdb.launchbox-app.com"/);
 });
+
+test('cinema is default, selected artwork survives hover exit, and grid can be restored',async()=>{
+ const vm=require('node:vm'),{boot}=require('./startup-smoke.cjs');
+ const {context,ids,element,games,settings}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
+ assert.equal(ids.get('Games').dataset.layout,'cinema');
+ games.onclick();
+ ids.get('onlineArt').checked=false;
+ const makeJob=title=>{const card=element();card.isConnected=true;card.classList.add('loaded');return {card,g:{title},img:{src:'blob:'+title,naturalWidth:500}}};
+ context.testSelection=makeJob('Selected');context.testHover=makeJob('Hovered');
+ vm.runInContext('selectedJob=testSelection;restoreGameScene()',context);
+ assert.equal(ids.get('gameHoverImage').src,'blob:Selected');
+ context.queueGameHover(context.testHover);
+ assert.equal(ids.get('gameHoverImage').src,'blob:Hovered');
+ context.restoreGameScene();
+ assert.equal(ids.get('gameHoverImage').src,'blob:Selected');
+ ids.get('gameLayout').onclick();
+ assert.equal(ids.get('Games').dataset.layout,'grid');
+ assert.equal(ids.get('gameHoverBackdrop').classList.contains('visible'),false);
+ assert.equal(ids.get('gamePrev').hidden,true);
+ ids.get('gameLayout').onclick();
+ assert.equal(ids.get('Games').dataset.layout,'cinema');
+ assert.equal(ids.get('gameHoverImage').src,'blob:Selected');
+ settings.onclick();
+ assert.equal(ids.get('gameHoverBackdrop').classList.contains('visible'),false);
+ games.onclick();
+ vm.runInContext('window.sunnyRestoreGameScene()',context);
+ assert.equal(ids.get('gameHoverBackdrop').classList.contains('visible'),true);
+});
+test('cinematic layout uses a transparent hero and horizontal lazy-loaded shelf',()=>{
+ const css=read('web/games.css'),html=read('web/index.html');
+ assert.match(html,/id="Games" data-layout="cinema"/);
+ assert.match(css,/data-layout="cinema"[^{}]*#gameList\s*\{[^}]*overflow-x:auto/);
+ assert.match(css,/data-layout="cinema"[^{}]*\.gameFeature:not\(\[hidden\]\)[^{}]*\{[^}]*background:none/);
+ assert.match(css,/data-layout="cinema"[^{}]*\.gameFeatureVisual\{display:none/);
+});

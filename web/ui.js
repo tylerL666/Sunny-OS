@@ -55,7 +55,7 @@ function show(page){
  if(page==='Comms')command('discord',siteTheme());
  if(page==='Settings'){window.selectPreferences?.('updates');getPrefs()}
  if(window.refreshTelemetry)window.refreshTelemetry()
- if(page==='Games'&&!gameScanned)loadGames()
+ if(page==='Games'){if(!gameScanned)loadGames();else window.sunnyRestoreGameScene?.()}
 }
 document.querySelectorAll('[data-page]').forEach(b=>{if(b.dataset.icon)b.prepend(icon(b.dataset.icon));b.onclick=()=>show(b.dataset.page)})
 function compact(on){document.body.classList.toggle('compact',on);$('compact').hidden=!on;$('compact').textContent='Full view';show('Overview');save('compact',on)}
@@ -272,6 +272,7 @@ async function paintGame(job){
  if(wide&&card.isConnected)await attempt(wide,true)
 }
 let hoverWanted=null,hoverTimer=null,hoverToken=0,hoverBusy=false,hoverProbe=null,hoverRelease=null
+let gameLayout=read('gameLayout','cinema')==='grid'?'grid':'cinema'
 function clearGameHover(){
  hoverWanted=null;hoverToken++;clearTimeout(hoverTimer);clearTimeout(hoverRelease)
  if(hoverProbe){hoverProbe.removeAttribute('src');hoverProbe=null}
@@ -284,18 +285,42 @@ function previewLoadedCover(job){
  const background=$('gameHoverImage');background.src=job.img.src;background.title='Cover preview: '+job.g.title
  $('gameHoverBackdrop').classList.add('poster-preview','visible');return true
 }
-function queueGameHover(job){
- if(!$('gameHoverArt').checked||$('Games').hidden)return
+function showGameHero(item){
+ const background=$('gameHoverImage');background.src=item.url;background.title='Artwork: '+item.source
+ $('gameHoverBackdrop').classList.remove('poster-preview');$('gameHoverBackdrop').classList.add('visible')
+}
+function queueGameHover(job,selected=false){
+ if((!selected&&!$('gameHoverArt').checked)||$('Games').hidden||!job?.card.isConnected)return
  if(hoverWanted===job)return
  clearGameHover();hoverWanted=job
+ if($('onlineArt').checked&&safeGameArt(job.heroArt)){showGameHero(job.heroArt);return}
  previewLoadedCover(job)
  if($('onlineArt').checked)hoverTimer=setTimeout(runGameHover,220)
 }
+function restoreGameScene(){
+ if(gameLayout==='cinema'&&selectedJob&&!$('Games').hidden)queueGameHover(selectedJob,true)
+ else clearGameHover()
+}
+window.sunnyRestoreGameScene=restoreGameScene
+function setGameLayout(value,remember=true){
+ gameLayout=value==='grid'?'grid':'cinema'
+ $('Games').dataset.layout=gameLayout
+ $('gameLayout').textContent=gameLayout==='cinema'?'Grid view':'Cinema view'
+ $('gameLayout').setAttribute('aria-pressed',String(gameLayout==='grid'))
+ $('gamePrev').hidden=$('gameNext').hidden=gameLayout==='grid'
+ if(remember){save('gameLayout',gameLayout);if(gameLayout==='cinema')selectedJob?.card.scrollIntoView?.({block:'nearest',inline:'center'})}
+ restoreGameScene()
+}
+function scrollGameShelf(direction){
+ const shelf=$('gameList')
+ shelf.scrollBy({left:direction*Math.max(180,shelf.clientWidth*.8),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+}
 async function runGameHover(){
  if(hoverBusy||!hoverWanted)return
+ if($('onlineArt').checked&&safeGameArt(hoverWanted.heroArt)){showGameHero(hoverWanted.heroArt);return}
  const job=hoverWanted,token=hoverToken,g=job.g
  hoverBusy=true
- const valid=()=>token===hoverToken&&hoverWanted===job&&job.card.isConnected&&!$('Games').hidden&&$('onlineArt').checked&&$('gameHoverArt').checked
+ const valid=()=>token===hoverToken&&hoverWanted===job&&job.card.isConnected&&!$('Games').hidden&&$('onlineArt').checked&&($('gameHoverArt').checked||gameLayout==='cinema'&&selectedJob===job)
  async function hero(item){
   if(!valid()||!safeGameArt(item))return false
   const img=new Image();hoverProbe=img;img.referrerPolicy='no-referrer';img.decoding='async';img.src=item.url
@@ -303,8 +328,7 @@ async function runGameHover(){
   try{
    await Promise.race([img.decode(),new Promise((_,bad)=>{timer=setTimeout(()=>bad(Error('Image timed out')),4000)})])
    if(!valid()||img.naturalWidth<640||img.naturalWidth/img.naturalHeight<1.4)return false
-   const background=$('gameHoverImage');background.src=item.url;background.title='Artwork: '+item.source
-   $('gameHoverBackdrop').classList.remove('poster-preview');$('gameHoverBackdrop').classList.add('visible');return true
+   job.heroArt=item;showGameHero(item);return true
   }catch{return false}
   finally{clearTimeout(timer);if(hoverProbe===img)hoverProbe=null}
  }
@@ -329,7 +353,7 @@ function selectGame(g,remember=true){
  selectedJob=g?gameCards.get(gamePolicy.key(g)):null
  feature.hidden=!selectedJob
  for(const job of gameCards.values()){const on=job===selectedJob;job.card.classList.toggle('selected',on);job.select.setAttribute('aria-pressed',String(on))}
- if(!selectedJob){$('gameFeatureImage').removeAttribute('src');return}
+ if(!selectedJob){$('gameFeatureImage').removeAttribute('src');clearGameHover();return}
  const {key,card}=selectedJob
  if(remember){selectedGame=key;save('selectedGame',key)}
  $('gameFeatureTitle').textContent=g.title;$('gameFeaturePlatform').textContent=gameLabel(g)
@@ -337,6 +361,7 @@ function selectGame(g,remember=true){
  feature.style.setProperty('--game-tone',card.querySelector('.poster').style.getPropertyValue('--tone'))
  if(previous!==selectedJob)$('gameArtworkActions').open=false
  updateFavorite();setFeatureArt(selectedJob);enqueueCover(selectedJob,true)
+ if(gameLayout==='cinema'){restoreGameScene();if(previous!==selectedJob)card.scrollIntoView?.({block:'nearest',inline:'nearest'})}
 }
 const launchingGames=new Set()
 async function launchGame(g){
@@ -393,15 +418,19 @@ function renderGames(){
   cover.append(make('span','initial',g.title.slice(0,2).toUpperCase()),img,select)
   title.append(name,label);const foot=make('div','gameFoot');foot.append(title,play);card.append(cover,foot);w.append(card)
   const job={card,g,key,img,select,resettable:false,status:'idle'};card.coverJob=job;gameCards.set(key,job);shelfObserver.observe(card)
-  card.addEventListener('pointerenter',()=>queueGameHover(job));card.addEventListener('pointerleave',()=>{if(hoverWanted===job)clearGameHover()})
-  card.addEventListener('focusin',()=>queueGameHover(job));card.addEventListener('focusout',e=>{if(!card.contains(e.relatedTarget)&&hoverWanted===job)clearGameHover()})
+  card.addEventListener('pointerenter',()=>queueGameHover(job));card.addEventListener('pointerleave',()=>{if(hoverWanted===job)restoreGameScene()})
+  card.addEventListener('focusin',()=>queueGameHover(job));card.addEventListener('focusout',e=>{if(!card.contains(e.relatedTarget)&&hoverWanted===job)restoreGameScene()})
  }
  filterGameCards()
 }
 $('onlineArt').checked=read('onlineArt',true)
 $('onlineArt').onchange=()=>{save('onlineArt',$('onlineArt').checked);artCatalogCache.clear();renderGames()}
 $('gameHoverArt').checked=read('gameHoverArt',true)
-$('gameHoverArt').onchange=()=>{save('gameHoverArt',$('gameHoverArt').checked);clearGameHover()}
+$('gameHoverArt').onchange=()=>{save('gameHoverArt',$('gameHoverArt').checked);clearGameHover();restoreGameScene()}
+$('gameLayout').onclick=()=>setGameLayout(gameLayout==='cinema'?'grid':'cinema')
+$('gamePrev').onclick=()=>scrollGameShelf(-1)
+$('gameNext').onclick=()=>scrollGameShelf(1)
+setGameLayout(gameLayout,false)
 $('gameSort').value=read('gameSort','name');if(!$('gameSort').value)$('gameSort').value='name'
 $('gameSort').onchange=()=>{save('gameSort',$('gameSort').value);filterGameCards()}
 $('gamePlatform').onchange=filterGameCards

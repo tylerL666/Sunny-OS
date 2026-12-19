@@ -15,6 +15,11 @@ This is a milestone-level history, not an exhaustive commit-by-commit changelog.
 | 7.3 | Expanded game discovery and catalog artwork; Battle.net and local games, playtime sorting where available, cinematic game shelf and adaptive hero art, bounded 25-title artwork preloading, controller navigation, portrait-only Cinema mode. |
 | 7.4.0 | Adaptive artwork framing, softened landscape boundaries, improved game keyboard navigation, persistent music view, refined dock, lyrics scrolling, controller consistency and updater feedback. |
 | 7.4.1 | Controller-focused update: right-stick virtual mouse, YouTube Music focus handoff, playback menu, search, and held-button repeat safeguards. |
+| 7.4.2–7.5.2 | Windows installer, safe update scratch cleanup, startup health, local diagnostics and adaptive background polling. |
+| 7.6.0 | Fluidity: short page transitions, cached game hero crossfades and coalesced scroll work. |
+| 7.7.0 | Seamless Experience: workspace recovery, controller handoff, seek-aware lyrics and reduced hidden dashboard activity. |
+| 7.8.0 | Atelier: refined typography, glass and navigation; removed Phone Mirror while retaining the optional local phone remote. |
+| 8.0.0 | Aurora: softly blended EVA portrait art, single foreground on Overview, bounded artwork transitions, lighter default glass and consistent icons. |
 
 ## How it is built
 
@@ -27,7 +32,7 @@ This is a milestone-level history, not an exhaustive commit-by-commit changelog.
 
 ## Testing status
 
-The **7.4.1** source passed **56 JavaScript tests and 21 Python tests (77 total)**. Its Windows compile and signed beta publication completed successfully. This does not guarantee every real controller, monitor, game library or third-party website flow works. Testing on additional PCs and accounts is encouraged.
+The **8.0.0** source passed **79 JavaScript tests and 25 Python tests (104 total)**. Its Windows compile and signed beta publication completed successfully. This does not guarantee every real controller, monitor, game library or third-party website flow works. Testing on additional PCs and accounts is encouraged.
 
 ## Development direction
 

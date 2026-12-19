@@ -215,3 +215,23 @@ test('cinema fills square tiles without letterboxing and never stretches a blurr
  assert.match(read('web/games.css'),/data-layout="cinema"[^{}]*img\.wide\{object-fit:cover/);
  assert.match(read('web/games.css'),/scroll-snap-type:none;scrollbar-width:none/);
 });
+
+test('missing landscape searches exact matching alternative Steam artwork before licensed concept art',async()=>{
+ const vm=require('node:vm'),{boot}=require('./startup-smoke.cjs');
+ const {context,ids,games,element}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
+ games.onclick();ids.get('onlineArt').checked=true;
+ const card=element();card.classList.add('loaded');
+ context.job={card,g:{title:'Example'},img:{src:'blob:small',naturalWidth:400}};
+ vm.runInContext(`window.calls=[];api=async(key,data)=>{
+ calls.push([key,data.kind]);
+ if(key==='artsearch')return {items:[{title:'Example 2',steamId:'999'}]};
+ return data.kind==='concept'?{heroes:[{url:'https://upload.wikimedia.org/concept.jpg',source:'Concept art · CC BY-SA 4.0',artist:'Example Artist',page:'https://commons.wikimedia.org/wiki/File:Concept.jpg'}]}:{covers:[],heroes:[]};
+ };window.Image=class{decode(){return Promise.resolve()}get naturalWidth(){return 2560}get naturalHeight(){return 1440}};selectedJob=job;queueGameHover(job,true)`,context);
+ await context.runGameHover();
+ assert.equal(ids.get('gameHoverImage').src,'https://upload.wikimedia.org/concept.jpg');
+ assert.equal(ids.get('gameHoverBackdrop').classList.contains('poster-preview'),false);
+ assert.equal(ids.get('gameHeroSource').hidden,false);
+ assert.match(ids.get('gameHeroSource').textContent,/Example Artist/);
+ assert.ok(context.calls.some(c=>c[0]==='artsearch'));
+ assert.ok(context.calls.some(c=>c[1]==='concept'));
+});

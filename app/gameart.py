@@ -1,5 +1,6 @@
 """Read public game catalog artwork metadata; no image or persistent cache writes."""
 import json
+import html
 import re
 import unicodedata
 from urllib.parse import urlencode, urlsplit, quote
@@ -8,6 +9,7 @@ from bnet_art_catalog import ART
 
 GOG='https://catalog.gog.com/v1/catalog'
 WIKI='https://en.wikipedia.org/w/api.php'
+COMMONS='https://commons.wikimedia.org/w/api.php'
 HOSTS={'images.gog-statics.com','images.gog.com','upload.wikimedia.org','bnetproduct-a.akamaihd.net','images.launchbox-app.com'}
 
 def allowed(url):
@@ -110,3 +112,43 @@ def lookup(title,requester=request):
         except (OSError,ValueError,TypeError,KeyError,AttributeError):
             continue
     return dict(covers=covers[:5],heroes=heroes[:5])
+
+def concept_art(title,requester=request):
+    """Find openly licensed, explicitly named HD game concept art; no fuzzy images."""
+    title=str(title or '').strip()[:160]
+    if not norm(title):return dict(heroes=[])
+    # Require name followed directly by a concept-art descriptor (not a sequel).
+    def tokens(value):
+        value=unicodedata.normalize('NFKD',str(value)).casefold()
+        return ' '.join(re.findall(r'[^\W_]+',value))
+    game=tokens(title.replace('®','').replace('™',''))
+    if not game:return dict(heroes=[])
+    pattern=re.compile(r'^'+re.escape(game)+r' (?:concept art|environment concept art|key art|concept artwork)(?: |$)')
+    search='"'+title.replace('"',' ').replace('\\',' ')+'" "concept art"'
+    try:
+        data=requester(COMMONS,dict(action='query',format='json',formatversion=2,generator='search',gsrsearch=search,
+            gsrnamespace=6,gsrlimit=8,prop='imageinfo',iiprop='url|size|mime|extmetadata',iiurlwidth=2560,
+            iiextmetadatafilter='LicenseShortName|Artist'))
+        heroes=[]
+        for page in data.get('query',{}).get('pages',[]):
+            name=str(page.get('title','')).removeprefix('File:')
+            if not pattern.match(tokens(name)):continue
+            for img in page.get('imageinfo',[])[:1]:
+                if img.get('mime') not in ('image/jpeg','image/png','image/webp'):continue
+                w,h=int(img.get('thumbwidth',0)),int(img.get('thumbheight',0))
+                if w<1920 or h<1080 or not 1.4<=w/h<=2.6:continue
+                metadata=img.get('extmetadata',{})
+                clean=lambda key:html.unescape(re.sub(r'<[^>]*>','',str(metadata.get(key,{}).get('value','')))).strip()[:180]
+                license=clean('LicenseShortName')
+                artist=clean('Artist')
+                if not re.fullmatch(r'(?:CC BY(?:-SA)? [1-4]\.0|CC0(?: 1\.0)?|Public domain)',license,re.I):continue
+                if license.upper().startswith('CC BY') and not artist:continue
+                source='https://commons.wikimedia.org/wiki/File:'+quote(name.replace(' ','_'),safe='')
+                item=record(title,img.get('thumburl'),'Concept art · '+license,source,w,h)
+                if item:
+                    item['artist']=artist
+                    heroes.append(item)
+        heroes.sort(key=lambda v:min(v['width']/1920,v['height']/1080),reverse=True)
+        return dict(heroes=heroes[:3])
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):
+        return dict(heroes=[])

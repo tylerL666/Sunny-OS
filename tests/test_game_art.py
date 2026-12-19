@@ -57,4 +57,33 @@ class GameArtwork(unittest.TestCase):
         self.assertIsNone(gameart.community_mod('Fallout: New Vegas'))
         self.assertIsNone(gameart.community_mod('Tale of Two Wastelands 2'))
 
+    def test_concept_fallback_requires_exact_named_hd_and_open_license(self):
+        def img(name,w=2560,h=1440,license='CC BY-SA 4.0',artist='<b>Artist</b>',host='upload.wikimedia.org'):
+            return {'title':'File:'+name,'imageinfo':[{'mime':'image/jpeg','thumbwidth':w,'thumbheight':h,
+                'thumburl':'https://'+host+'/'+name.replace(' ','_'),
+                'extmetadata':{'LicenseShortName':{'value':license},'Artist':{'value':artist}}}]}
+        def request(endpoint,params):
+            self.assertEqual(endpoint,gameart.COMMONS)
+            self.assertEqual(params['gsrnamespace'],6)
+            self.assertEqual(params['gsrlimit'],8)
+            return {'query':{'pages':[
+                img('Example concept art.jpg'),
+                img('Example 2 concept art.jpg'),
+                img('Example concept art tiny.jpg',800,450),
+                img('Example concept art portrait.jpg',2000,3000),
+                img('Example concept art copyrighted.jpg',license='All rights reserved'),
+                img('Example concept art wrong host.jpg',host='example.net'),
+                img('Example concept art no credit.jpg',artist=''),
+            ]}}
+        heroes=gameart.concept_art('Example',request)['heroes']
+        self.assertEqual(len(heroes),1)
+        self.assertEqual(heroes[0]['artist'],'Artist')
+        self.assertEqual(heroes[0]['width'],2560)
+        self.assertIn('commons.wikimedia.org/wiki/File:',heroes[0]['page'])
+        self.assertIn('CC BY-SA',heroes[0]['source'])
+
+    def test_concept_empty_when_provider_unavailable(self):
+        def unavailable(*args):raise OSError('offline')
+        self.assertEqual(gameart.concept_art('Example',unavailable),{'heroes':[]})
+
 if __name__=='__main__':unittest.main()

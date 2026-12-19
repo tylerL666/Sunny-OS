@@ -88,7 +88,7 @@ def action(key,data):
         root=reg(winreg.HKEY_CURRENT_USER,r'Software\Valve\Steam','SteamPath')
         return dict(art=covers.local(root,uri.split('/')[-1]))
     if key=='artsearch':return dict(items=covers.search(data.get('query','')))
-    if key=='artfallback':return gameart.lookup(data.get('title',''))
+    if key=='artfallback':return gameart.concept_art(data.get('title','')) if data.get('kind')=='concept' else gameart.lookup(data.get('title',''))
     if key=='stats':return telemetry()
     if key=='games':return dict(games=games())
     if key in ('scan','apply'):

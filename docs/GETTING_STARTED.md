@@ -41,12 +41,14 @@ The launch script uses a process-local PowerShell execution-policy override for 
 
 The app runs without this step, but an approved publisher configuration makes updating easier.
 
-1. Ask Tyler for the **public publisher.json** associated with the project's signing key. It contains public verification information, not the secret signing key. Obtain or verify your first copy through a trusted channel.
+1. Download **[publisher.json](https://raw.githubusercontent.com/tylerL666/Sunny-OS/main/publisher.json)** (save the raw file as `publisher.json`). It contains public verification information, not the secret signing key. Verify your first copy with Tyler through a trusted channel.
 2. Open SunnyOS → Settings → Update Center.
 3. Expand Publisher & local updates, then choose **Connect publisher**. Select publisher.json.
 4. Confirm you recognize the repository and publisher; choose the **Beta** channel. Click **Check for updates**.
 5. If a newer release is available, read the notes, save work, then choose **Update now**. Keep SunnyOS running while the installer verifies and builds the package.
 6. The app should restart. Confirm the displayed version. **Roll back** is available if a backup exists.
+
+The published publisher file's SHA-256 is `b52a00609140f016ee2825341bbbc64a3dfb8f0d436d5f63117a5e5c59741671`. Compare this with a fingerprint you get directly from Tyler; the fingerprint on the same repository alone does not establish initial trust.
 
 A publisher file is safe for the maintainer to distribute publicly, provided it is the public configuration only. Do **not** share private.dpapi, signing credentials, GitHub tokens, or the Windows user data folder. The signed channel manifest and signature (beta.json / beta.sig) are separate from publisher.json and cannot replace it. The updater verifies the signed manifest and release checksum; initial public-key trust still matters.
 

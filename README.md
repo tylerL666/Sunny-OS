@@ -86,7 +86,7 @@ YouTube Music's playback menu provides shortcuts for queue, seek, volume, mute, 
 This project is currently distributed on the **Beta** channel.
 
 - [Browse releases](https://github.com/tylerL666/Sunny-OS/releases) to manually download a newer complete ZIP.
-- For in-app updates, obtain the project's **public publisher.json** from the maintainer through a trusted channel. In SunnyOS, open **Settings → Update Center → Publisher & local updates → Connect publisher**, choose that file, select **Beta**, then **Check for updates**.
+- For in-app updates, download the project's **[public publisher.json](https://raw.githubusercontent.com/tylerL666/Sunny-OS/main/publisher.json)** (save as `publisher.json`). Verify the first copy with Tyler through a trusted channel. In SunnyOS, open **Settings → Update Center → Publisher & local updates → Connect publisher**, choose that file, select **Beta**, then **Check for updates**.
 - Once connected, use **Update now** when a signed release is available. Existing local profiles and settings are kept; the updater preserves a rollback copy of the application.
 - Only the public publisher configuration may be distributed. **Never share the private signing key, GitHub tokens, or installed personal profiles.** Verify the publisher configuration with the maintainer before trusting it.
 

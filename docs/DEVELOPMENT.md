@@ -23,6 +23,7 @@ This is a milestone-level history, not an exhaustive commit-by-commit changelog.
 | 8.1.0 | Velocity: shorter startup animation, persistent telemetry graphs, paused offscreen artwork loading, 25-title bounded warm cache, deferred optional network discovery and adaptive music reconciliation. |
 | 8.2.0 | Harmony: sharper catalog-cover upgrades, coherent player metadata, duration-tolerant lyric matching, local lyric timing offsets and seek synchronization. |
 | 8.2.1 | Single-click timed lyric seeking with duplicate-click and stale-track protection. |
+| 8.2.2 | Refined embedded music surfaces, reduced framing, thin scrollbars and a compact in-flow browser menu. |
 
 ## How it is built
 
@@ -35,7 +36,7 @@ This is a milestone-level history, not an exhaustive commit-by-commit changelog.
 
 ## Testing status
 
-The **8.2.1** source passed **86 JavaScript tests and 27 Python tests (113 total)**. Its Windows compile and signed beta publication completed successfully. This does not guarantee every real controller, monitor, game library or third-party website flow works. Testing on additional PCs and accounts is encouraged.
+The **8.2.2** source passed **88 JavaScript tests and 27 Python tests (115 total)**. Its Windows compile and signed beta publication completed successfully. This does not guarantee every real controller, monitor, game library or third-party website flow works. Testing on additional PCs and accounts is encouraged.
 
 ## Development direction
 

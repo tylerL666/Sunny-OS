@@ -16,7 +16,7 @@
  function draw(item){
    lines=item?.lines||[];timed=!!item?.timed;active=-2;manualUntil=0;manualWasActive=false;list.replaceChildren();
    const fragment=document.createDocumentFragment();
-   for(const line of lines){const el=document.createElement('div');el.className='lyricLine';el.textContent=line.text||'·';if(timed&&track?.seek){el.classList.add('seekable');el.title='Double-click to seek here';el.ondblclick=()=>{manualUntil=0;window.sunnySeekTo?.(line.time-offset)}}fragment.append(el)}
+   for(const line of lines){const el=document.createElement('div');el.className='lyricLine';el.textContent=line.text||'·';if(timed&&track?.seek){el.classList.add('seekable');el.title='Click to seek here';el.onclick=e=>{if(e.detail>1||!visible()||!P.sameSong(trackSnapshot,track))return;manualUntil=0;window.sunnySeekTo?.(line.time-offset)}}fragment.append(el)}
    list.append(fragment);list.scrollTop=0;
    panel.classList.toggle('has-lyrics',lines.length>0);panel.classList.toggle('is-timed',timed);
    if(lines.length)options.open=false;else if(!online.checked)options.open=true;

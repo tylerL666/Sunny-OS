@@ -18,3 +18,16 @@ test('manual lyric adjustment is bounded to five seconds and synced line math su
  assert.match(read('web/music.js'),/seekPending=\{until:stamp\+1500\}/);
  assert.match(read('web/music.js'),/if\(acceptSeekSample\(m\)!==null\)/);
 });
+
+test('one click seeks a timed lyric exactly once, never from a stale track',()=>{
+ const vm=require('node:vm'),script=read('web/lyrics.js');
+ const body=script.match(/el\.onclick=(e=>\{[^}]+\})/)[1];
+ let calls=[],visible=true,same=true;
+ const ctx={line:{time:10},offset:.25,manualUntil:500,visible:()=>visible,trackSnapshot:{},track:{},
+  P:{sameSong:()=>same},window:{sunnySeekTo:t=>calls.push(t)}};
+ const click=vm.runInNewContext(body,ctx);
+ click({detail:1});assert.deepEqual(calls,[9.75]);assert.equal(ctx.manualUntil,0);
+ click({detail:2});same=false;click({detail:1});same=true;visible=false;click({detail:1});
+ assert.deepEqual(calls,[9.75]);
+ assert.doesNotMatch(script,/ondblclick/);
+});

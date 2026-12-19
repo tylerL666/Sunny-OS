@@ -49,5 +49,5 @@
 #lyricsTiming{margin-top:6px;gap:6px}
 #lyricsTiming[hidden]{display:none}
 #lyricsTiming button{min-width:0;font-variant-numeric:tabular-nums}
-.lyricLine.seekable{cursor:pointer}
+.lyricLine.seekable{cursor:pointer;user-select:none}
 .lyricLine.seekable:hover{color:#fff;opacity:1!important}

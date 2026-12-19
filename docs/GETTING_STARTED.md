@@ -2,7 +2,7 @@
 
 [← Back to the project](../README.md)
 
-This guide is for the **7.5.1 Beta** Windows release. SunnyOS is a desktop companion, not a new operating system. It does not replace Windows or install game mods.
+This guide is for the **7.5.2 Beta** Windows release. SunnyOS is a desktop companion, not a new operating system. It does not replace Windows or install game mods.
 
 ## 1. Requirements
 
@@ -17,14 +17,14 @@ No separate Python installation, GitHub account or GitHub Desktop is needed for 
 
 ### Recommended: Setup
 
-1. Download [SunnyOS-Setup.exe](https://github.com/tylerL666/Sunny-OS/releases/download/v7.5.1/SunnyOS-Setup.exe) from the official release. It is not Authenticode-signed; verify the source before running it and do not disable security protections.
+1. Download [SunnyOS-Setup.exe](https://github.com/tylerL666/Sunny-OS/releases/download/v7.5.2/SunnyOS-Setup.exe) from the official release. It is not Authenticode-signed; verify the source before running it and do not disable security protections.
 2. Open the installer and click **Install SunnyOS**. No administrator access is normally required. The signed package is verified and extracted into `%LOCALAPPDATA%\SunnyOS\Installed`. Setup checks for required runtimes and offers to obtain the official Microsoft-signed WebView2 Runtime when missing. Setup creates a Start menu shortcut, an optional desktop shortcut, and a per-user Windows Installed apps entry.
 3. Choose **Open SunnyOS**. The public publisher is included, and Beta is the default update channel. Existing installations are not overwritten; if you already have SunnyOS, update it in the app instead.
 
 ### Alternative: Portable ZIP
 
-1. Go to [SunnyOS 7.5.1 Beta](https://github.com/tylerL666/Sunny-OS/releases/tag/v7.5.1).
-2. Under Assets, download [SunnyOS.zip](https://github.com/tylerL666/Sunny-OS/releases/download/v7.5.1/SunnyOS.zip). Do not download the generated Source code ZIP.
+1. Go to [SunnyOS 7.5.2 Beta](https://github.com/tylerL666/Sunny-OS/releases/tag/v7.5.2).
+2. Under Assets, download [SunnyOS.zip](https://github.com/tylerL666/Sunny-OS/releases/download/v7.5.2/SunnyOS.zip). Do not download the generated Source code ZIP.
 3. Right-click the downloaded ZIP and choose **Extract All**. Put the complete extracted folder somewhere permanent and writable, such as Documents/SunnyOS.
 4. Open the folder. Double-click **Start SunnyOS.cmd**. The launcher uses PowerShell to build the native Sunny-Browser executable, then opens it. Wait for the build and keep the entire folder together.
 5. If a console stays open, use it to read the build output; it is intentional for diagnostics. Close it after the app has successfully launched.
@@ -63,6 +63,8 @@ A publisher file is safe for the maintainer to distribute publicly, provided it 
 If you prefer a manual update, keep the release ZIP unextracted for the updater's local installation flow and obtain its matching SHA-256 checksum from the trusted maintainer. Alternatively, close SunnyOS and extract a clean newer release into another folder. Keep your previous working folder until the new build runs correctly.
 
 ## 5. Troubleshooting
+
+7.5.2 reduces unnecessary background polling while keeping active playback, phone link and visible telemetry responsive. Actual RAM/CPU savings depend on your setup.
 
 Open **Settings → Updates → System health → Run check** for local diagnostics. The panel reports required app files, native host and local-service memory (excluding WebView2 child processes), estimated managed app storage, update scratch space, publisher and rollback status. Choose Copy report if sharing a diagnostic summary. No report is automatically uploaded. A file-presence check is not a full integrity scan.
 

@@ -68,3 +68,7 @@ test('non-Steam cover fallback and hover art remain optional and bounded',()=>{
  assert.match(css,/#gameHoverBackdrop.visible/);
  assert.match(css,/prefers-reduced-motion:reduce/);
 });
+test('dashboard boots and navigation works before and after hover state initializes',()=>{
+ const {boot}=require('./startup-smoke.cjs');
+ for(const compact of [false,true])assert.equal(boot(read('web/ui.js'),read('web/index.html'),P,compact),true);
+});

@@ -47,7 +47,7 @@ $('browserChat').onclick=()=>chatButton.click()
 function siteTheme(){return Object.fromEntries(['base','surface','ice'].map(k=>[k,getComputedStyle(document.body).getPropertyValue('--'+k).trim()]))}
 let gameScanned=false
 function show(page){
- if(page!=='Games'&&window.clearGameHover)window.clearGameHover()
+ if(page!=='Games')window.sunnyClearGameHover?.()
  document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==page)
  document.querySelectorAll('aside [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page))
  $('title').textContent=page;scrollTo(0,0)
@@ -277,7 +277,7 @@ function clearGameHover(){
  $('gameHoverBackdrop').classList.remove('visible')
  hoverRelease=setTimeout(()=>{if(!$('gameHoverBackdrop').classList.contains('visible'))$('gameHoverImage').removeAttribute('src')},350)
 }
-window.clearGameHover=clearGameHover
+window.sunnyClearGameHover=clearGameHover
 function queueGameHover(job){
  if(!$('gameHoverArt').checked||!$('onlineArt').checked||$('Games').hidden)return
  if(hoverWanted===job)return

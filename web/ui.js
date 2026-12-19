@@ -239,7 +239,7 @@ function selectGame(g,remember=true){
  if(!selectedJob){$('gameFeatureImage').removeAttribute('src');return}
  const {key,card}=selectedJob
  if(remember){selectedGame=key;save('selectedGame',key)}
- $('gameFeatureTitle').textContent=g.title;$('gameFeaturePlatform').textContent=g.source
+ $('gameFeatureTitle').textContent=g.title;$('gameFeaturePlatform').textContent=gameLabel(g)
  $('gameFeatureInitial').textContent=g.title.slice(0,2).toUpperCase()
  feature.style.setProperty('--game-tone',card.querySelector('.poster').style.getPropertyValue('--tone'))
  if(previous!==selectedJob)$('gameArtworkActions').open=false
@@ -267,12 +267,16 @@ $('gameFeatureReset').onclick=()=>{if(selectedJob){const key=selectedJob.key;$('
 function filterGameCards(){
  const w=$('gameList'),games=gamePolicy.filter([...added,...library],{query:$('search').value,platform:$('gamePlatform').value,favoritesOnly,favorites:gameFavorites,sort:$('gameSort').value,recent:gameRecent})
  const shown=new Set(games.map(gamePolicy.key))
- for(const job of gameCards.values()){job.card.hidden=!shown.has(job.key);if(!job.card.hidden&&job.status==='idle')shelfObserver.observe(job.card)}
+ for(const job of gameCards.values()){job.card.querySelector('.gameLauncher').textContent=gameLabel(job.g);job.card.hidden=!shown.has(job.key);if(!job.card.hidden&&job.status==='idle')shelfObserver.observe(job.card)}
  for(const g of games){const job=gameCards.get(gamePolicy.key(g));if(job)w.append(job.card)}
  $('totalGames').textContent=games.length+(games.length===1?' game':' games')
  $('gameEmpty').hidden=games.length>0
  $('gameEmpty').textContent=scanningGames?'Scanning installed games…':gameCards.size?'No games match these filters.':'No installations detected. Add a game or refresh the library.'
  selectGame(gamePolicy.select(games,selectedGame),false)
+}
+function gameLabel(g){
+ const time=gamePolicy.playtimeLabel(g)
+ return g.source+(time?' · '+time:$('gameSort').value==='playtime'?' · Hours unavailable':'')
 }
 function renderGames(){
  const w=$('gameList');shelfObserver.disconnect();pendingCovers.length=0
@@ -280,7 +284,7 @@ function renderGames(){
  w.replaceChildren();gameCards.clear();artURLs.forEach(url=>URL.revokeObjectURL(url));artURLs=[]
  for(const g of gamePolicy.filter([...added,...library])){
   const key=gamePolicy.key(g),card=make('div','gameCard'),cover=make('div','poster'),img=make('img'),select=make('button','posterSelect')
-  const name=make('strong','',g.title),play=make('button','launch',''),label=make('small','gameLauncher',g.source),title=make('div','gameTitle')
+  const name=make('strong','',g.title),play=make('button','launch',''),label=make('small','gameLauncher',gameLabel(g)),title=make('div','gameTitle')
   img.alt='';img.referrerPolicy='no-referrer';img.decoding='async'
   select.type=play.type='button';select.setAttribute('aria-label','Select '+g.title);select.setAttribute('aria-pressed','false')
   select.onclick=()=>selectGame(g)
@@ -428,3 +432,4 @@ $('chooseCover').onclose=()=>{coverRequest++;$('matches').replaceChildren()}
 const magiTheme=$('magiTheme');
 function setMagiTheme(value){if(!['magi','rei','unit01','unit02','unit03','unit05','unit06','unit08','unit09','unit13','nerv','mass','wille'].includes(value))value='magi';document.body.dataset.magi=value;magiTheme.value=value;save('magiTheme',value);command('browsertheme',{base:getComputedStyle(document.body).getPropertyValue('--base').trim(),surface:getComputedStyle(document.body).getPropertyValue('--surface').trim(),ice:getComputedStyle(document.body).getPropertyValue('--ice').trim()})}
 magiTheme.onchange=()=>setMagiTheme(magiTheme.value);setMagiTheme(read('magiTheme','magi'));
+

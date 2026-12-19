@@ -32,3 +32,13 @@ test('game card selection is separate from launch and cover work is resource bou
  assert.match(read('source/Sunny.cs'),/Send\(id,new\{ok=false,cancelled=true\}\)/);
  assert.match(read('web/games.css'),/\.gameFeatureVisual/);
 });
+
+test('most played sorts measured hours ahead of unknown, including zero',()=>{
+ const bnet={id:'bnet',artId:'bnet-key',source:'Battle.net',title:'Call of Duty'};
+ const games=[epic,bnet,{...steam,playMinutes:0},{...local,playMinutes:1234}];
+ assert.deepEqual(P.filter(games,{sort:'playtime'}).map(g=>g.id),[local.id,steam.id,bnet.id,epic.id]);
+ assert.deepEqual(P.filter(games,{platform:'Battle.net'}),[bnet]);
+ assert.equal(P.playtimeLabel({...steam,playMinutes:60}),'1 h');
+ assert.equal(P.playtimeLabel({...steam,playMinutes:0}),'0 min');
+ assert.equal(P.playtimeLabel(bnet),'');
+});

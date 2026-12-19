@@ -3,7 +3,7 @@ import ctypes as ct
 import json, os, re, secrets, shutil, subprocess, sys, threading, time, webbrowser
 
 from pathlib import Path
-import frost,covers,hashlib
+import frost,covers,hashlib,battlenet,steamtime
 
 ROOT=Path(__file__).resolve().parent
 WIN=os.name=='nt'
@@ -61,7 +61,12 @@ def games():
     if not WIN:return []
     found=[]
     root=reg(winreg.HKEY_CURRENT_USER,r'Software\Valve\Steam','SteamPath')
-    if root:found.extend(steam(Path(root)))
+    minutes={}
+    if root:
+        found.extend(steam(Path(root)))
+        active_user=reg(winreg.HKEY_CURRENT_USER,r'Software\Valve\Steam\ActiveProcess','ActiveUser')
+        minutes=steamtime.playtimes(Path(root),active_user)
+    found.extend(battlenet.discover(battlenet.registry_records(winreg)))
     found.extend(epic(Path(os.environ['ProgramData'])/'Epic/EpicGamesLauncher/Data/Manifests'))
     routes={}
     result=[]
@@ -69,6 +74,8 @@ def games():
         key=secrets.token_hex(12)
         routes[key]=uri
         result.append(dict(id=key,title=name,source=source,artId=hashlib.sha256(uri.encode()).hexdigest(),steamId=uri.split("/")[-1] if source=="Steam" else ""))
+        if source=="Steam":result[-1]["playMinutes"]=minutes.get(uri.split("/")[-1])
+        elif uri=="battlenet://ZEUS":result[-1]["steamId"]="1985810"  # artwork only, launch stays Battle.net
     ROUTES.update(routes)
     return result
 
@@ -102,4 +109,5 @@ def action(key,data):
         os.startfile(drive+'\\')
     else:raise ValueError('Unknown command.')
     return dict(ok=True)
+
 

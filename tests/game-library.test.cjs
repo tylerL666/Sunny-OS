@@ -72,3 +72,31 @@ test('dashboard boots and navigation works before and after hover state initiali
  const {boot}=require('./startup-smoke.cjs');
  for(const compact of [false,true])assert.equal(boot(read('web/ui.js'),read('web/index.html'),P,compact),true);
 });
+
+test('hover renders loaded art immediately even offline; online hero replaces it; navigation clears it',async()=>{
+ const {boot}=require('./startup-smoke.cjs');
+ const {context,ids,element,games,settings}=boot(read('web/ui.js'),read('web/index.html'),P,false,true);
+ const card=element();card.isConnected=true;card.classList.add('loaded');
+ const loaded={g:{title:'Example',steamId:'123',publisherArt:{hero:{url:'https://images.gog-statics.com/hero.jpg',source:'GOG'}}},card,img:{src:'blob:local-cover',naturalWidth:400}};
+ games.onclick();
+ ids.get('onlineArt').checked=false;
+ context.queueGameHover(loaded);
+ assert.equal(ids.get('gameHoverBackdrop').classList.contains('visible'),true);
+ assert.equal(ids.get('gameHoverImage').src,'blob:local-cover');
+ context.clearGameHover();
+ ids.get('onlineArt').checked=true;
+ context.Image=class{decode(){return Promise.resolve()} get naturalWidth(){return 1600} get naturalHeight(){return 900}};
+ context.queueGameHover(loaded);
+ await context.runGameHover();
+ assert.equal(ids.get('gameHoverImage').src,'https://images.gog-statics.com/hero.jpg');
+ assert.equal(ids.get('gameHoverBackdrop').classList.contains('poster-preview'),false);
+ settings.onclick();
+ assert.equal(ids.get('gameHoverBackdrop').classList.contains('visible'),false);
+});
+test('hover layer follows EVA background outside the scrollable game section',()=>{
+ const html=read('web/index.html'),css=read('web/games.css');
+ assert.ok(html.indexOf('id="evaAmbient"')<html.indexOf('id="gameHoverBackdrop"'));
+ assert.ok(html.indexOf('id="gameHoverBackdrop"')<html.indexOf('<main>'));
+ assert.match(css,/body:has\(#Games:not\(\[hidden\]\)\) #gameHoverBackdrop.visible/);
+ assert.match(css,/position:fixed;inset:0;z-index:-1;pointer-events:none/);
+});

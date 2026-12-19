@@ -38,14 +38,14 @@ def official(uri,title):
 
 def request(endpoint,params):
     uri=endpoint+'?'+urlencode(params)
-    req=Request(uri,headers={'User-Agent':'SunnyOS/7.3.3 (personal game launcher; https://github.com/tylerL666/Sunny-OS)','Accept':'application/json'})
+    req=Request(uri,headers={'User-Agent':'SunnyOS/7.3.5 (personal game launcher; https://github.com/tylerL666/Sunny-OS)','Accept':'application/json'})
     with urlopen(req,timeout=4) as r:
         raw=r.read(1000001)
     if len(raw)>1000000:raise ValueError('catalog response too large')
     return json.loads(raw)
 
 def gog_results(title,requester=request):
-    data=requester(GOG,dict(query='like:'+title,limit=10,locale='en-US',countryCode='US',currencyCode='USD',productType='in:game,pack'))
+    data=requester(GOG,dict(query='like:'+title,limit=24,locale='en-US',countryCode='US',currencyCode='USD',productType='in:game,pack'))
     covers=[];heroes=[]
     for game in data.get('products',[]):
         if not isinstance(game,dict) or norm(game.get('title',''))!=norm(title):continue
@@ -53,14 +53,15 @@ def gog_results(title,requester=request):
         slug=str(game.get('slug',''))
         page='https://www.gog.com/en/game/'+slug if re.fullmatch(r'[a-z0-9_-]+',slug) else 'https://www.gog.com/'
         cover=record(title,game.get('coverVertical'),'GOG',page)
-        hero=record(title,game.get('coverHorizontal'),'GOG',page)
         if cover:covers.append(cover)
-        if hero:heroes.append(hero)
+        for field in ('galaxyBackgroundImage','coverHorizontal'):
+            hero=record(title,game.get(field),'GOG',page)
+            if hero and hero not in heroes:heroes.append(hero)
     return covers[:3],heroes[:3]
 
 def wiki_results(title,requester=request):
     data=requester(WIKI,dict(action='query',format='json',formatversion=2,generator='search',gsrsearch=title+' video game',gsrnamespace=0,gsrlimit=8,
-                            prop='pageimages|pageprops|pageterms',wbptterms='description',piprop='thumbnail|name',pilicense='any',pithumbsize=900))
+                            prop='pageimages|pageprops|pageterms',wbptterms='description',piprop='thumbnail|name',pilicense='any',pithumbsize=900,pilimit=8,redirects=1))
     covers=[];heroes=[]
     for game in data.get('query',{}).get('pages',[]):
         if not isinstance(game,dict) or norm(game.get('title',''))!=norm(title):continue
@@ -76,8 +77,10 @@ def wiki_results(title,requester=request):
         page='https://en.wikipedia.org/wiki/File:'+quote(filename.replace(' ','_'),safe='') if filename else 'https://en.wikipedia.org/wiki/'+quote(game['title'].replace(' ','_'),safe='')
         item=record(title,thumb.get('source'),'Wikipedia',page,w,h)
         if not item:continue
-        if w/h<=1.12:covers.append(item)
-        elif w>=640 and w/h>=1.4 and re.search(r'cover|key.?art|box.?art|promotional',filename,re.I):heroes.append(item)
+        if w/h<=1.35:covers.append(item)
+        elif re.search(r'cover|key.?art|box.?art|promotional',filename,re.I):
+            if w>=640 and w/h>=1.4:heroes.append(item)
+            else:covers.append(item)
     return covers[:2],heroes[:2]
 
 def lookup(title,requester=request):

@@ -24,6 +24,7 @@ class GameArtwork(unittest.TestCase):
             return {'title':title,'terms':{'description':[desc]},'pageimage':filename,
                     'thumbnail':{'width':w,'height':h,'source':'https://upload.wikimedia.org/x/'+filename}}
         def request(endpoint,params):
+            self.assertEqual(params['pilimit'],8)
             return {'query':{'pages':[
                 pg('Example (video game)','2020 video game','Example_cover.jpg',400,600),
                 pg('Example 2','2020 video game','wrong.jpg',400,600),

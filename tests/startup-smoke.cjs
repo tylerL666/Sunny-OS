@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),vm=require('node:vm');
-function boot(ui,html,policy,compact){
- const ids=new Map(),classes=()=>{const values=new Set();return {contains:k=>values.has(k),add:k=>values.add(k),remove:k=>values.delete(k),toggle(k,on){if(on===undefined)on=!values.has(k);on?values.add(k):values.delete(k);return on}}};
+function boot(ui,html,policy,compact,inspect=false){
+ const ids=new Map(),classes=()=>{const values=new Set();return {contains:k=>values.has(k),add:(...ks)=>ks.forEach(k=>values.add(k)),remove:(...ks)=>ks.forEach(k=>values.delete(k)),toggle(k,on){if(on===undefined)on=!values.has(k);on?values.add(k):values.delete(k);return on}}};
  function element(id=''){
   const e={id,dataset:{},style:{setProperty(){},getPropertyValue(){return ''}},classList:classes(),hidden:false,children:[],value:'',textContent:'',
    append(...nodes){this.children.push(...nodes)},prepend(...nodes){this.children.unshift(...nodes)},replaceChildren(...nodes){this.children=nodes},
@@ -33,6 +33,6 @@ function boot(ui,html,policy,compact){
  settings.onclick();
  assert.equal(ids.get('Settings').hidden,false);
  assert.equal(ids.get('title').textContent,'Settings');
- return true;
+ return inspect?{context,ids,element,games,settings}:true;
 }
 module.exports={boot};

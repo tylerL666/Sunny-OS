@@ -10,23 +10,25 @@
   if(library&&!$('Media').hidden&&!document.querySelector('dialog[open],.finalIntro')){
    const r=slot.getBoundingClientRect()
    const bottom=mini&&!mini.hidden?mini.getBoundingClientRect().top-12:innerHeight-16
-   slot.style.height=Math.max(80,bottom-r.top)+'px'
-   if(bottom>r.top+60&&r.top>=0)data={visible:true,left:r.left/innerWidth,right:r.right/innerWidth,top:r.top/innerHeight,bottom:bottom/innerHeight}
+   const height=Math.max(80,Math.round(bottom-r.top))+'px';if(slot.style.height!==height)slot.style.height=height
+   // Native placement resolves to physical pixels; remove subpixel layout jitter.
+   if(bottom>r.top+60&&r.top>=0)data={visible:true,left:Math.round(r.left)/innerWidth,right:Math.round(r.right)/innerWidth,top:Math.round(r.top)/innerHeight,bottom:Math.round(bottom)/innerHeight}
   }
   const token=JSON.stringify(data)
   if(token===last||(!mounted&&!data.visible))return
   last=token;mounted=data.visible;if(mounted&&!window.musicStarted){window.musicStarted=true;window.sunnyMusicWake?.()}
-  api('musiclayout',data).catch(e=>{last='';mounted=false;$('musicStatus').textContent=e.message})
+  api('musiclayout',data).catch(e=>{if(last===token){last='';mounted=false;$('musicStatus').textContent=e.message}})
  }
  function mode(on,remember=false){
   if(remember){preferred=!!on;save('musicView',on?'library':'cinema')}
   if(document.body.classList.contains('immersive'))$('immersive').click()
+  const changed=library!==on||$('cinematic').hidden!==on||slot.hidden===on;
   library=on
-  $('cinematic').hidden=on;slot.hidden=!on;$('musicTools').hidden=!on
+  if($('cinematic').hidden!==on)$('cinematic').hidden=on;if(slot.hidden===on)slot.hidden=!on;if($('musicTools').hidden===on)$('musicTools').hidden=!on
   $('musicHome').setAttribute('aria-pressed',String(on))
   $('cinema').setAttribute('aria-pressed',String(!on))
   document.body.classList.toggle('inLibrary',on)
-  scrollTo(0,0);schedule()
+  if(changed)scrollTo(0,0);schedule()
  }
  window.resonance=on=>{if(on){if(document.body.classList.contains('immersive'))$('immersive').click();mode(preferred)}else{controllerEpoch++;library=false;document.body.classList.remove('inLibrary');layout()}}
  $('musicHome').onclick=$('yt').onclick=$('externalMusic').onclick=()=>mode(true,true)

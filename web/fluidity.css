@@ -1,0 +1,39 @@
+/* Fluidity: short compositor-friendly transitions without moving text or resizing artwork. */
+@keyframes sunny-page-fade{from{opacity:.9}to{opacity:1}}
+@keyframes sunny-control-fade{from{opacity:.8}to{opacity:1}}
+body:not(.quiet):not(.sleep) main>section:not([hidden]):not(#Games):not(#Media){
+ animation:sunny-page-fade 140ms ease-out;
+}
+body:not(.quiet):not(.sleep) #Settings>article:not([hidden]){
+ animation:sunny-page-fade 135ms ease-out;
+}
+body:not(.quiet):not(.sleep) #cinematic:not([hidden]){
+ animation:sunny-page-fade 160ms ease-out;
+}
+body:not(.quiet):not(.sleep) #Games[data-layout="cinema"].library-menu-open #gameControlPanel,
+body:not(.quiet):not(.sleep) #gameSearchDock.search-open #search{
+ animation:sunny-control-fade 110ms ease-out;
+}
+#gamePreviousImage{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;
+ pointer-events:none;z-index:1;image-rendering:auto;
+}
+#gamePreviousImage[hidden]{display:none!important}
+#gameHoverBackdrop::after{z-index:2;pointer-events:none}
+#Games[data-layout="cinema"] .gameCard .poster{
+ transition:transform 140ms cubic-bezier(.2,.65,.3,1),filter 140ms ease-out;
+}
+#Games[data-layout="cinema"] .posterSelect:focus-visible{
+ outline:2px solid #f5f9ff;outline-offset:-3px;
+}
+/* Keep keyboard focus visible without restyling the whole navigation surface. */
+body :is(nav button,.preferenceNav button,#musicTabs button):focus-visible{
+ outline:2px solid var(--ice);outline-offset:2px;
+}
+body.quiet #gamePreviousImage,body.sleep #gamePreviousImage{display:none!important}
+@media(prefers-reduced-motion:reduce){
+ #gamePreviousImage{display:none!important}
+ body main>section,body #Settings>article,body #cinematic,body #gameControlPanel,body #gameSearchDock #search{
+  animation:none!important;transition:none!important;
+ }
+}

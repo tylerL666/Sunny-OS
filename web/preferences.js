@@ -6,7 +6,7 @@
    if(!buttons.some(b=>b.dataset.preference===group))group='updates';
    for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.preference===group));
    for(const panel of settings.querySelectorAll(':scope > article[data-preference-group]')){
-     panel.hidden=panel.dataset.preferenceGroup!==group;
+     const hidden=panel.dataset.preferenceGroup!==group;if(panel.hidden!==hidden)panel.hidden=hidden;
    }
  }
  window.selectPreferences=select;

@@ -367,7 +367,7 @@ def secondary_art(who,song,release,deadline,settings):
             row,data=result;q=min(jpeg_dimensions(data))
             if q>quality:
                 best=result;quality=q
-                if q>=1000:break
+                if q>=1200:break
     except TimeoutError:pass
     finally:
         for job in jobs:job.cancel()
@@ -414,6 +414,8 @@ def lookup(d):
     ident=key(who)+'|'+('album:'+album(release) if album(release) else 'song:'+title(song))
     with CACHE_GUARD:
         hit=RAM_COVERS.get(ident)
+        if hit and len(hit)>3 and min(jpeg_dimensions(hit[2]))<1000 and time.monotonic()-hit[3]>45:
+            RAM_COVERS.pop(ident,None);hit=None
         if hit:
             RAM_COVERS.move_to_end(ident)
             return encoded(hit[2],'memory',hit[0],hit[1])
@@ -448,19 +450,20 @@ def lookup(d):
                 if not data:continue
                 q=min(jpeg_dimensions(data))
                 if chosen is None or q>quality:chosen=(row,data);quality=q
-                if q>=1000:break
+                if q>=1200:break
         except Exception:
             result=dict(reason='Apple catalog unavailable')
-        if settings['mb'] and (chosen is None or quality<720) and time.monotonic()<deadline-1:
+        exact_release=not album(release) or bool(chosen and album(chosen[0]['album'])==album(release))
+        if settings['mb'] and (chosen is None or quality<1000 or not exact_release) and time.monotonic()<deadline-1:
             other=secondary_art(who,song,release,deadline,settings)
-            if other and (chosen is None or min(jpeg_dimensions(other[1]))>quality):
+            if other and (chosen is None or not exact_release and album(other[0]['album'])==album(release) or min(jpeg_dimensions(other[1]))>quality):
                 chosen=other
         if chosen:
             row,data=chosen
             # Never cache a different-release track match as album artwork.
             if not album(release) or album(release)==album(row['album']):
                 with CACHE_GUARD:
-                    RAM_COVERS[ident]=(row['artist'],row['album'],data)
+                    RAM_COVERS[ident]=(row['artist'],row['album'],data,time.monotonic())
                     RAM_COVERS.move_to_end(ident)
                     while len(RAM_COVERS)>RAM_COUNT or sum(len(v[2]) for v in RAM_COVERS.values())>RAM_LIMIT:
                         RAM_COVERS.popitem(last=False)
@@ -475,3 +478,4 @@ def lookup(d):
     finally:
         with CACHE_GUARD:
             if INFLIGHT.get(ident) is pending:INFLIGHT.pop(ident,None)
+

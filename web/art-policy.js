@@ -19,15 +19,16 @@
    const key=playerArtKey(next);
    return !!key&&key!==playerArtKey(previous);
  }
+ function catalogReady(quality,kind){return kind==='catalog'&&quality>=1000}
  function preferCover(quality,kind,bestQuality,bestKind){
    if(!quality)return false;
-   if(kind==='catalog'&&quality>=720&&bestKind!=='catalog')return true;
-   if(bestKind==='catalog'&&bestQuality>=720&&kind!=='catalog')return false;
+   if(catalogReady(quality,kind)&&bestKind!=='catalog')return true;
+   if(catalogReady(bestQuality,bestKind)&&kind!=='catalog')return false;
    return quality>bestQuality||(quality===bestQuality&&kind==='player'&&bestKind==='windows');
  }
  function shouldLookup({changed,hasTrack,custom,quality,elapsed,newArtwork,verified=false}){
    if(changed)return true;
-   if(!hasTrack||custom||(verified&&quality>=720))return false;
+   if(!hasTrack||custom||(verified&&quality>=1000))return false;
    return newArtwork||elapsed>45000;
  }
  function albumCacheKey(t){
@@ -71,15 +72,20 @@
      return u.pathname.replace(/\/[^/]+\.(jpg|webp)$/,'');
    }catch{return ''}
  }
+ function samePlayerFamily(a,b){
+   const families=(a||[]).map(imageFamily).filter(Boolean);
+   return (b||[]).map(imageFamily).some(v=>v&&families.includes(v));
+ }
  function queueMatch(queued,now){
    if(!queueTrackKey(now)||queueTrackKey(queued)!==queueTrackKey(now))return false;
    if(queued.album&&now.album&&albumCacheKey(queued)!==albumCacheKey(now))return false;
    const queuedImages=(queued.urls||[]).map(imageFamily).filter(Boolean);
    const nowImages=(now.urls||[]).map(imageFamily).filter(Boolean);
    // Don't substitute another version of an identically named song.
-   return queuedImages.length>0&&(!nowImages.length||nowImages.some(u=>queuedImages.includes(u)));
+   return queuedImages.length>0&&(nowImages.length?nowImages.some(u=>queuedImages.includes(u)):!!(queued.album&&now.album&&albumCacheKey(queued)===albumCacheKey(now)));
  }
- const api={createLookupGate,shouldLookup,playerArtKey,newPlayerArt,preferCover,albumCacheKey,previewCandidates,cachePut,queueTrackKey,queueMatch};
+ const api={catalogReady,samePlayerFamily,createLookupGate,shouldLookup,playerArtKey,newPlayerArt,preferCover,albumCacheKey,previewCandidates,cachePut,queueTrackKey,queueMatch};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else root.SunnyArtPolicy=api;
 })(globalThis);
+

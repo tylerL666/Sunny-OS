@@ -96,3 +96,30 @@ test('embedded queue reader identifies only the item after a selected song',()=>
  context.document.querySelectorAll=()=>[item,item];
  assert.equal(vm.runInNewContext(script,context).next,null);
 });
+
+
+test('medium catalog artwork can be upgraded, but verified 1000px covers remain prioritized',()=>{
+ assert.equal(preferCover(1600,'player',800,'catalog'),true);
+ assert.equal(preferCover(800,'catalog',1600,'player'),false);
+ assert.equal(preferCover(1200,'catalog',1600,'player'),true);
+ assert.equal(shouldLookup({hasTrack:true,quality:800,elapsed:60000,verified:true}),true);
+ const a=['https://lh3.googleusercontent.com/art=w60-h60'];
+ assert.equal(require('../web/art-policy.js').samePlayerFamily(a,['https://lh3.googleusercontent.com/art=s1600']),true);
+ assert.equal(require('../web/art-policy.js').samePlayerFamily(a,['https://lh3.googleusercontent.com/other=s1600']),false);
+ const queued={title:'Track',artist:'Artist',urls:a};
+ assert.equal(queueMatch(queued,{...queued,urls:[]}),false);
+});
+test('native player metadata does not attach the previous MediaSession artwork to a new bar title',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+ const cs=fs.readFileSync(path.join(__dirname,'../source/Sunny.cs'),'utf8');
+ const start=cs.indexOf('ExecuteScriptAsync(@"',cs.indexOf('async void ReadArt'))+'ExecuteScriptAsync(@"'.length;
+ const end=cs.indexOf(')()");',start);
+ const artist={href:'https://music.youtube.com/channel/artist',textContent:'New artist'};
+ const album={href:'https://music.youtube.com/browse/MPRE123',textContent:'New album'};
+ const art='https://lh3.googleusercontent.com/new=s60';
+ const bar={querySelector:s=>s==='.title'?{textContent:'New track'}:s==='.byline'?{querySelectorAll:()=>[artist,album]}:{src:art}};
+ const context={location:{origin:'https://music.youtube.com'},navigator:{mediaSession:{metadata:{title:'Old song',artist:'Old artist',artwork:[{src:'https://lh3.googleusercontent.com/old=s60'}]},playbackState:'playing'}},document:{querySelector:s=>s==='ytmusic-player-bar'?bar:null,querySelectorAll:()=>[]}};
+ const meta=vm.runInNewContext(cs.slice(start,end+3),context);
+ assert.equal(meta.title,'New track');assert.equal(meta.artist,'New artist');assert.equal(meta.album,'New album');
+ assert.deepEqual(Array.from(meta.urls),[art]);
+});

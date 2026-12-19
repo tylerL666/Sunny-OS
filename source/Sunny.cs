@@ -168,9 +168,19 @@ partial class Sunny : Form {
             WebView2 music;
             if(players.TryGetValue("Music",out music)&&music.CoreWebView2!=null&&new Uri(music.CoreWebView2.Source).GetLeftPart(UriPartial.Authority)=="https://music.youtube.com"){
                 string raw=await music.CoreWebView2.ExecuteScriptAsync(@"(()=>{if(location.origin!=='https://music.youtube.com')return null;const m=navigator.mediaSession?.metadata,bar=document.querySelector('ytmusic-player-bar'),v=document.querySelector('video,audio');
-const title=m?.title||bar?.querySelector('.title')?.textContent?.trim();
+const clean=x=>String(x||'').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
+const barTitle=bar?.querySelector('.title')?.textContent?.trim()||'';
+const aligned=!barTitle||!m?.title||clean(barTitle)===clean(m.title);
+const title=aligned?(m?.title||barTitle):barTitle;
 if(!title)return null;
-const links=[...Array.from(m?.artwork||[]).sort((a,b)=>parseInt(b.sizes)-parseInt(a.sizes)).map(x=>x.src),bar?.querySelector('img.image, #song-image img, img')?.src,document.querySelector('ytmusic-player #song-image img')?.src];
+const byline=bar?.querySelector('.byline');
+const creditLinks=Array.from(byline?.querySelectorAll('a')||[]);
+const albumLink=creditLinks.find(a=>a.href?.includes('/browse/MPRE'));
+const barArtist=creditLinks.filter(a=>a!==albumLink).map(a=>a.textContent?.trim()).filter(Boolean).join(', ')||bar?.querySelector('.byline a')?.textContent?.trim()||'';
+const performer=aligned?(m?.artist||barArtist):barArtist;
+const release=aligned?(m?.album||albumLink?.textContent?.trim()||''):(albumLink?.textContent?.trim()||'');
+if(!aligned&&!performer)return null;
+const links=[...(aligned?Array.from(m?.artwork||[]).sort((a,b)=>parseInt(b.sizes)-parseInt(a.sizes)).map(x=>x.src):[]),bar?.querySelector('img.image, #song-image img, img')?.src,...(aligned?[document.querySelector('ytmusic-player #song-image img')?.src]:[])];
 let next=null;
 try{
  const queue=Array.from(document.querySelectorAll('ytmusic-player-queue-item'));
@@ -187,7 +197,7 @@ try{
   if(titleNext&&artistNext&&url.startsWith('https://')&&url.length<1500)next={title:titleNext.slice(0,180),artist:artistNext.slice(0,180),album:albumLink?.textContent?.trim()?.slice(0,180)||'',urls:[url]};
  }
 }catch{}
-return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duration:0,rate:v?.playbackRate||1,title,artist:m?.artist||bar?.querySelector('.byline a')?.textContent?.trim()||'',album:m?.album||'',playing:v?!v.paused:navigator.mediaSession.playbackState==='playing',urls:[...new Set(links.filter(x=>x&&x.startsWith('https://')&&x.length<1500))].slice(0,4),next}})()");
+return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duration:0,rate:v?.playbackRate||1,title,artist:performer,album:release,playing:v?!v.paused:navigator.mediaSession.playbackState==='playing',urls:[...new Set(links.filter(x=>x&&x.startsWith('https://')&&x.length<1500))].slice(0,4),next}})()");
                 if(!closed&&raw.Length<16384&&raw.StartsWith("{")){Send(id,json.DeserializeObject(raw));return;}
             }
         }catch{}
@@ -682,5 +692,6 @@ return {position:v?.currentTime||0,length:Number.isFinite(v?.duration)?v.duratio
         }catch(Exception ex){Send(id,new{error=ex.GetBaseException().Message});}
     }
 }
+
 
 

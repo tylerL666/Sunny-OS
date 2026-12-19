@@ -86,6 +86,24 @@ class MemoryArtworkTest(unittest.TestCase):
             self.assertEqual(result['via'],'deezer')
             self.assertEqual(a.lookup({'artist':'Artist','title':'Other','album':'Release'})['via'],'memory')
         self.assertEqual(fallback.call_count,1)
+    def test_medium_cover_triggers_high_quality_alternate(self):
+        with a.db() as con:con.execute("INSERT OR REPLACE INTO prefs VALUES('mb',1)")
+        primary={'artist':'Artist','album':'Release','via':'song'}
+        better=dict(primary,via='archive')
+        with patch.object(a,'choices',return_value=([primary],['Artist'])),patch.object(a,'download',return_value=self.jpeg(800)),patch.object(a,'secondary_art',return_value=(better,self.jpeg(1200))) as alt:
+            result=a.lookup({'artist':'Artist','title':'Song','album':'Release'})
+            self.assertEqual(result['via'],'archive')
+            self.assertEqual(alt.call_count,1)
+    def test_low_resolution_cache_can_expire_for_upgrade(self):
+        row={'artist':'Artist','album':'Release','via':'song'}
+        data={'artist':'Artist','title':'Song','album':'Release'}
+        with patch.object(a,'choices',return_value=([row],['Artist'])),patch.object(a,'download',side_effect=[self.jpeg(800),self.jpeg(1200)]) as download:
+            a.lookup(data)
+            ident=next(iter(a.RAM_COVERS))
+            entry=a.RAM_COVERS[ident]
+            a.RAM_COVERS[ident]=(*entry[:3],entry[3]-46)
+            self.assertEqual(a.lookup(data)['via'],'song')
+            self.assertEqual(download.call_count,2)
     def test_provider_host_allowlist(self):
         self.assertTrue(a.https_host('https://ia123.archive.org/art.jpg',a.archive_host))
         self.assertFalse(a.https_host('https://archive.org.attacker.example/art.jpg',a.archive_host))
@@ -122,3 +140,4 @@ class MemoryArtworkTest(unittest.TestCase):
 
 if __name__=='__main__':
     unittest.main()
+

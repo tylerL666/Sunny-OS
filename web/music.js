@@ -14,9 +14,10 @@ function pretty(sec){
  const s=Math.floor(sec||0)
  return (s>=3600?Math.floor(s/3600)+':':'')+String(Math.floor(s/60)%60).padStart(s>=3600?2:1,'0')+':'+String(s%60).padStart(2,'0')
 }
-function progress(){
+function positionNow(){const len=track?.length||0;return Math.min(len,Math.max(0,(track?.position||0)+(track?.playing?(performance.now()-stamp)/1000*(track?.rate||1):0)))}
+ function progress(){
  const len=track?.length||0
- const pos=dragging?$('seek').value*len/1000:Math.min(len,Math.max(0,(track?.position||0)+(track?.playing?(performance.now()-stamp)/1000*(track?.rate||1):0)))
+ const pos=dragging?$('seek').value*len/1000:positionNow()
  const fraction=len?pos/len:0
  if(!dragging)$('seek').value=Math.round(1000*fraction)
  $('seek').style.setProperty('--progress',fraction*100+'%')
@@ -79,19 +80,22 @@ function applyCover(url,img){
  for(const el of document.querySelectorAll('.artwork')){
   el.style.backgroundImage=bg;el.classList.toggle('hasArt',!!url)
  }
- $('artResolution').textContent=img?img.naturalWidth+' × '+img.naturalHeight+' / '+(bestKind==='custom'?'CUSTOM ARTWORK':bestKind==='catalog'&&Math.min(img.naturalWidth,img.naturalHeight)>=720?'VERIFIED HD COVER':'SOURCE ARTWORK'):''
+ $('artResolution').textContent=img?img.naturalWidth+' × '+img.naturalHeight+' / '+(bestKind==='custom'?'CUSTOM ARTWORK':SunnyArtPolicy.catalogReady(Math.min(img.naturalWidth,img.naturalHeight),bestKind)?'VERIFIED HD COVER':'SOURCE ARTWORK'):''
  if(old!==url&&old.startsWith('blob:'))setTimeout(()=>URL.revokeObjectURL(old),600)
 }
-let bestSource='',bestKind=''
+let bestSource='',bestKind='',seekPending=null;
+ const catalogReady=()=>SunnyArtPolicy.catalogReady(bestQuality,bestKind)
 let coverIdentity='',bestCover='',bestQuality=0
 const coverTrackIdentity=t=>t?JSON.stringify([t.id,t.artist,t.album,t.title]):'';
-function refreshCover(force=false,playerChanged=false){
+function refreshCover(force=false,playerChanged=false,resetPlayer=false){
  // Metadata may change before the player publishes the new artwork. Invalidating
  // the old player image lets an equally sized new cover replace it.
- if(playerChanged&&bestKind!=='catalog'&&!customURL){
+ if(resetPlayer&&bestKind!=='catalog'&&!customURL){
   bestQuality=0;bestCover='';bestSource='';bestKind='';shownIdentity='';
  }
- return lookupGate.run(coverTrackIdentity(track),()=>refreshCoverOnce(playerChanged),force===true);
+ const identity=coverTrackIdentity(track);
+ if(force)artVersion++;
+ return lookupGate.run(identity,()=>identity===coverTrackIdentity(track)?refreshCoverOnce(playerChanged):undefined,force===true);
 }
 async function refreshCoverOnce(playerChanged=false){
  lastArtRetry=performance.now();const version=++artVersion,t=track
@@ -116,13 +120,14 @@ async function refreshCoverOnce(playerChanged=false){
   if(label){label.textContent=featuredImage&&shownIdentity===identity?featuredImage.naturalWidth+' × '+featuredImage.naturalHeight+' · '+(bestKind==='catalog'?'Catalog cover':bestQuality>=720?'Player source':'Low-resolution player image'):(finished?'No cover found':'Finding artwork…');label.title=status}
  }
  async function consider(url,label='Windows',kind='player',cacheable=false){
-  if(!url||version!==artVersion||url===bestCover||(kind==='player'&&bestKind==='catalog'&&bestQuality>=720))return
+  if(!url||version!==artVersion||url===bestCover||(kind==='player'&&catalogReady()))return
   const probe=new Image();probe.referrerPolicy='no-referrer';probe.src=url
-  try{await Promise.race([probe.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),3500))])}catch{errors.push(label+' unavailable');return}
+  let timeout;try{await Promise.race([probe.decode(),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),3500)})])}catch{errors.push(label+' unavailable');return}finally{clearTimeout(timeout)}
   if(version!==artVersion)return
   const quality=Math.min(probe.naturalWidth,probe.naturalHeight)
+  if(Math.max(probe.naturalWidth,probe.naturalHeight)>4096)return;
   if(SunnyArtPolicy.preferCover(quality,kind,bestQuality,bestKind)){bestQuality=quality;bestCover=url;bestKind=kind;bestSource=origin=label;applyCover(url,probe);report()
-   if(kind==='catalog'&&quality>=720&&cacheable){
+   if(kind==='catalog'&&quality>=1000&&cacheable){
     SunnyArtPolicy.cachePut(coverMemory,key,{url,probe,bytes:4*probe.naturalWidth*probe.naturalHeight+2*url.length})
    }}
  }
@@ -150,7 +155,7 @@ async function refreshCoverOnce(playerChanged=false){
  }
  const thumb=playerChanged&&SunnyArtPolicy.playerArtKey(t.urls)?Promise.resolve():consider(rawArt,'Windows','windows')
  report()
- if(version!==artVersion||(bestKind==='catalog'&&bestQuality>=720))return
+ if(version!==artVersion||catalogReady())return
  const meta=t.id==='embedded'?t:await api('ytart').catch(()=>({}))
  if(version!==artVersion)return
  const urls=artNorm(meta.title)===artNorm(t.title)&&(!meta.artist||!t.artist||artNorm(meta.artist)===artNorm(t.artist))?[...(meta.urls||[])]:[]
@@ -160,7 +165,7 @@ async function refreshCoverOnce(playerChanged=false){
  if(!urlsToTry.length)errors.push('No matching player image')
  const player=async()=>{
   for(let i=0;i<urlsToTry.length;i+=4){
-   if(version!==artVersion||(bestKind==='catalog'&&bestQuality>=720)||bestQuality>=1600)break
+   if(version!==artVersion||catalogReady()||bestQuality>=1600)break
    await Promise.all(urlsToTry.slice(i,i+4).map(url=>consider(url,'YouTube Music')))
   }
  }
@@ -168,7 +173,7 @@ async function refreshCoverOnce(playerChanged=false){
   if(!t.artist)return
   // Let skip bursts settle before spending a provider request.
   await new Promise(done=>setTimeout(done,350))
-  if(version!==artVersion||(bestKind==='catalog'&&bestQuality>=720))return
+  if(version!==artVersion||catalogReady())return
   try{
    const result=await api('music',{cmd:'albumart',title:t.title,artist:t.artist,album:t.album})
    if(result.url)await consider(result.url,(['database','memory'].includes(result.via)?'Recent HD cover':result.via==='album'?'Apple album':result.via==='deezer'?'Deezer':result.via==='archive'?'Cover Art Archive':result.via==='linked-apple'?'Linked Apple album':'Apple track')+(result.match?' · '+result.match:''),'catalog',!t.album||artNorm(t.album)===artNorm(result.release))
@@ -191,12 +196,14 @@ function drawMusic(data,problem=''){
   $('sources').value=source
  }
  const changed=t?.title!==track?.title||t?.artist!==track?.artist||t?.id!==track?.id||t?.album!==track?.album
- const playerChanged=!changed&&SunnyArtPolicy.newPlayerArt(track?.urls,t?.urls)
+ const playerChanged=!changed&&SunnyArtPolicy.newPlayerArt(track?.urls,t?.urls);
+ const resetPlayer=playerChanged&&!SunnyArtPolicy.samePlayerFamily(track?.urls,t?.urls)
  if(!changed&&t&&!SunnyArtPolicy.playerArtKey(t.urls)&&SunnyArtPolicy.playerArtKey(track?.urls))t.urls=track.urls
  if(changed){
-  dragging=false
+  artVersion++;seekPending=null;dragging=false
   if(!document.body.classList.contains('quiet'))for(const node of document.querySelectorAll('.songMeta,.trackInfo h1'))node.animate([{opacity:.76},{opacity:1}],{duration:360,easing:'ease-out'})
  }
+ if(!changed&&t&&seekPending){const position=acceptSeekSample(t);if(position===null)t.position=positionNow()}
  track=t||null;stamp=performance.now()
  window.sunnyScene?.(track)
  if(changed&&t?.id==='embedded'&&t.art===undefined)artKey=''
@@ -204,8 +211,8 @@ function drawMusic(data,problem=''){
  if(changed||!track||t.art!==undefined){artKey=t?.artKey||'';rawArt=t?.art||''}
  const rawChanged=!!rawArt&&oldRaw!==rawArt
  const retry=SunnyArtPolicy.shouldLookup({changed,hasTrack:!!track,custom:!!customURL,quality:bestQuality,elapsed:performance.now()-lastArtRetry,newArtwork:rawChanged||playerChanged,verified:bestKind==='catalog'});
- if(!changed&&playerChanged&&!customURL&&bestKind!=='catalog')refreshCover(true,true);
- else if(!changed&&rawChanged&&!customURL&&bestKind!=='catalog')refreshCover(true,false);
+ if(!changed&&playerChanged&&!customURL&&!catalogReady())refreshCover(resetPlayer,true,resetPlayer);
+ else if(!changed&&rawChanged&&!customURL&&!catalogReady())refreshCover(true,false);
  else if(retry)refreshCover();
  const off=!$('listen').checked
  document.body.classList.toggle('playing',!!t?.playing)
@@ -255,15 +262,16 @@ async function pollEmbedded(){
   if(serial!==current||!m.title||(!m.playing&&track?.id!=='embedded'))return
   if(track?.id==='embedded'&&track.title===m.title&&track.artist===m.artist&&track.album===m.album&&track.playing===m.playing){
    if(SunnyArtPolicy.newPlayerArt(track.urls,m.urls)){
+    const resetPlayer=!SunnyArtPolicy.samePlayerFamily(track.urls,m.urls);
     track={...track,urls:m.urls};
-    if(!customURL&&bestKind!=='catalog')refreshCover(true,true)
+    if(!customURL&&!catalogReady())refreshCover(resetPlayer,true,resetPlayer)
    }
    // The fast player sample also follows scrubs and external seek commands.
    if(!dragging&&Number.isFinite(m.position)&&m.position>=0&&Number.isFinite(m.length)&&m.length>0){
     const now=performance.now(),estimated=(track.position||0)+(track.playing?(now-stamp)/1000*(track.rate||1):0);
     const seeked=Math.abs(m.position-estimated)>.8;
-    track={...track,position:m.position,length:m.length,rate:Number.isFinite(m.rate)&&m.rate>0?m.rate:1};stamp=now;
-    if(seeked){progress();window.sunnyLyricsWake?.()}
+    if(acceptSeekSample(m)!==null){track={...track,position:m.position,length:m.length,rate:Number.isFinite(m.rate)&&m.rate>0?m.rate:1};stamp=now;
+    if(seeked){progress();window.sunnyLyricsWake?.()}}
    }
    prepareNext(m);return
   }
@@ -300,7 +308,20 @@ async function refreshMusic(){
  catch(e){if(request===serial)drawMusic({},'Media session unavailable. '+e.message+' • Windows media buttons are still available.')}
  finally{reading=false;playingTimer=setTimeout(refreshMusic,request!==serial?50:SunnyActivityPolicy.mediaDelay({...activity(),embedded:track?.id==='embedded',covered:!!window.sunnyIsHostCovered?.()}))}
 }
+// Ignore old position samples briefly after an explicit seek, until the player catches up.
+function acceptSeekSample(sample){
+ if(!seekPending)return sample.position;
+ if(performance.now()>=seekPending.until||Math.abs(sample.position-positionNow())<1.25){seekPending=null;return sample.position}
+ return null
+}
+window.sunnySeekTo=seconds=>{
+ if(!track?.seek||!track.length||!Number.isFinite(seconds))return false;
+ const position=Math.min(track.length,Math.max(0,seconds));
+ track={...track,position};stamp=performance.now();seekPending={until:stamp+1500};
+ progress();window.sunnyLyricsWake?.();control('seek',position/track.length);return true
+};
 async function control(key,ratio=0){
+ const commandSeek=seekPending;
  if(['mute','down','up'].includes(key)){command('media',{key});return}
  serial++;
  if(['next','prev','play','seek'].includes(key))fastPollUntil=performance.now()+1800
@@ -308,12 +329,12 @@ async function control(key,ratio=0){
   if(track?.id==='embedded')await api('transport',{action:key,ratio})
   else if(track)await api('music',{source:track.id,cmd:key,ratio})
   else if(key!=='seek')await api('media',{key})
- }catch(e){toast(e.message)}
+ }catch(e){if(key==='seek'&&seekPending===commandSeek)seekPending=null;toast(e.message)}
  serial++;window.sunnyMusicWake();window.sunnyLyricsWake?.();clearTimeout(playingTimer);playingTimer=setTimeout(refreshMusic,275)
 }
 $('sources').onchange=()=>{source=$('sources').value;clearNext();serial++;window.sunnyMusicWake();refreshMusic()}
 $('seek').oninput=()=>{dragging=true;progress()}
-$('seek').onchange=()=>{dragging=false;const ratio=$('seek').value/1000;if(track){track.position=track.length*ratio;stamp=performance.now();control('seek',ratio)}}
+$('seek').onchange=()=>{dragging=false;if(track)window.sunnySeekTo(track.length*Number($('seek').value)/1000)}
 $('yt').onclick=$('musicHome').onclick=()=>command('ytmusic',siteTheme())
 $('refreshMusic').onclick=()=>{serial++;artKey='';lastArtRetry=-Infinity;if(track)refreshCover(true);refreshMusic()}
 $('listen').checked=read('listen',true)
@@ -321,5 +342,6 @@ $('listen').onchange=()=>{save('listen',$('listen').checked);clearNext();serial+
 document.addEventListener('visibilitychange',()=>{window.sunnyMusicWake();if(!document.hidden)refreshMusic()})
 setInterval(()=>{if(!document.hidden&&!window.sunnyIsHostCovered?.()&&track?.playing&&(!$('Media').hidden||!$('Overview').hidden))progress()},500)
 refreshMusic()
+
 
 
